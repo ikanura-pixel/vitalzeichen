@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vitalzeichen Deutschland</title>
+<meta name="claude:search" content="Interaktives Dashboard im Look eines Patientenmonitors, das Mobilität, Herzfrequenz und einen Stress-Index für die 16 Bundesländer im Tagesverlauf simuliert. Man spielt den Tag per Zeitregler ab, verändert Wetter, Bahnausfälle, Stau und Großereignisse mit Schiebereglern und gewichtet die Stressfaktoren. Schwarzer Monitor mit grüner EKG-Kurve, Deutschlandkarte der Bundesländer, Messwertfeldern, Alarm, 24-Stunden-Kurve, Länder-Ranking und Quellenangaben.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#050807;--p:#0c1311;--p2:#14201c;--line:#1f2d28;--ink:#e6f2ec;--mu:#8fa39b;--mob:#3cc9e8;--hr:#46e88a;--st:#ffd23f;--al:#ff4d5e;--acc:var(--hr);--cn:"Barlow Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+.band{padding-block:clamp(16px,2.6vw,36px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin-inline:auto}
+h1{font:700 clamp(32px,4.4vw,46px)/1.05 var(--cn);margin:0 0 8px;letter-spacing:.01em}
+h2{font:600 20px/1.2 var(--cn);margin:0 0 10px;letter-spacing:.02em}
+h3{font:600 18px/1.2 var(--cn);margin:0 0 8px;letter-spacing:.02em}
+p{margin:0}
+.mu{color:var(--mu)}
+.note{color:var(--mu);font-size:14px;margin-top:6px}
+a{color:var(--mob)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible,summary:focus-visible,textarea:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.src-l{font-size:13px;color:var(--mu);margin-top:6px}
+
+/* header */
+.top{border-bottom:1px solid var(--line);padding-bottom:clamp(14px,2vw,24px)}
+.top .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(16px,3vw,40px);align-items:center}
+.lead{font-size:clamp(17px,1.8vw,20px);line-height:1.35;max-width:40ch}
+.mon{position:relative;height:150px;background:#000;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+#ecg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.rd{position:absolute;right:12px;text-align:right;line-height:1;font-family:var(--cn)}
+.rd b{font-size:40px;font-weight:700}
+.rd span{display:block;font-size:13px;color:var(--mu);font-family:Barlow,sans-serif}
+#rdH{top:8px}#rdH b{color:var(--hr)}
+#rdM{bottom:8px}#rdM b{color:var(--mob);font-size:30px}
+.tag{position:absolute;left:10px;font:600 13px var(--cn);letter-spacing:.06em}
+#tgH{top:6px;color:var(--hr)}#tgM{top:80px;color:var(--mob)}
+
+/* main */
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(18px,3vw,40px)}
+.seg{display:flex;flex-wrap:wrap;gap:4px;background:var(--p);padding:4px;border-radius:10px;width:fit-content;max-width:100%;border:1px solid var(--line)}
+.seg button{border:0;background:transparent;min-height:40px;padding:4px 14px;border-radius:7px;color:var(--mu);font:600 17px var(--cn);letter-spacing:.03em}
+.seg button[aria-pressed=true]{background:var(--p2);color:var(--ink)}
+.seg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
+.mapbox{position:relative;max-width:480px;margin:10px auto 0}
+#map{display:block;width:100%;height:auto;overflow:visible}
+#map path{stroke:var(--bg);stroke-width:1.3;stroke-linejoin:round;cursor:pointer;transition:fill .35s;outline:none}
+#map path:hover{stroke:var(--mu);stroke-width:2}
+#map path.on{stroke:var(--ink);stroke-width:2.6}
+#map path:focus-visible{stroke:var(--ink);stroke-dasharray:6 4;stroke-width:2.6}
+#map .ld{stroke:var(--mu);stroke-width:1}
+.ring{fill:none;stroke-width:2;transform-box:fill-box;transform-origin:center;animation:ring 1s ease-out infinite;pointer-events:none}
+@keyframes ring{0%{transform:scale(.4);opacity:.95}100%{transform:scale(2.6);opacity:0}}
+.lb{position:absolute;transform:translate(-50%,-50%);text-align:center;line-height:1;pointer-events:none;font-family:var(--cn);transition:color .35s}
+.lb b{display:block;font-size:13px;font-weight:600;letter-spacing:.05em;opacity:.8}
+.lb span{font-size:clamp(15px,2vw,19px);font-weight:700}
+.lb.off{background:rgba(5,8,7,.88);color:var(--ink)!important;padding:2px 6px 3px;border-radius:6px;border:1px solid var(--line)}
+.tip{position:absolute;pointer-events:none;background:#000;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;min-width:150px;opacity:0;transition:opacity .15s;z-index:3}
+.tip b{font:600 17px var(--cn);display:block;margin-bottom:2px}
+.tip div{display:flex;justify-content:space-between;gap:12px}
+.cap{font-size:13px;color:var(--mu);text-align:center;margin-top:4px}
+
+/* parameter boxes */
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kpi{border:1px solid var(--line);text-align:left;background:#000;border-radius:10px;padding:8px 12px 10px;position:relative;transition:border-color .2s}
+.kpi[aria-pressed=true]{border-color:var(--k)}
+.kpi .l{display:flex;justify-content:space-between;font:600 14px var(--cn);letter-spacing:.06em;color:var(--k)}
+.kpi b{display:block;font:700 clamp(40px,5vw,58px)/1 var(--cn);color:var(--k);margin-top:2px}
+.kpi small{font-size:13px;color:var(--mu)}
+.kpi.alarm{animation:al 1s steps(2,jump-none) infinite;border-color:var(--al)}
+.kpi.alarm .l em{display:inline}
+.kpi .l em{display:none;font-style:normal;color:#000;background:var(--al);border-radius:4px;padding:0 5px}
+@keyframes al{50%{background:#2a0a0e}}
+.card{margin-top:18px}
+#chart{display:block;width:100%;height:210px;touch-action:none;cursor:ew-resize}
+#chart text{font:13px Barlow,sans-serif;fill:var(--mu)}
+#rank{display:grid;grid-template-columns:minmax(0,1fr);gap:2px 16px}
+@media(min-width:1180px){#rank{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,64px) 3.4em;gap:8px;align-items:center;border:0;background:transparent;padding:2px 6px;border-radius:6px;text-align:left;font-size:14px;min-height:30px}
+.row:hover,.row.on{background:var(--p2)}
+.row .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.row .bar i{display:block;height:100%;background:var(--acc);border-radius:4px;transition:width .35s}
+.row b{text-align:right;font:600 16px var(--cn)}
+.row .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.det{margin-top:14px;background:var(--p);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.det h2{margin-bottom:0}
+.sp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:8px}
+.sp div{font-size:13px;color:var(--mu)}
+.sp b{display:block;font:700 24px/1.1 var(--cn);color:var(--k)}
+.sp svg{display:block;width:100%;height:38px;margin-top:2px}
+
+/* controls */
+.ctl{background:var(--p);border-block:1px solid var(--line)}
+.ch{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:16px}
+.ch h2{margin:0 auto 0 0;font-size:26px}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.presets button{min-height:40px;padding:0 12px;border-radius:20px;border:1px solid var(--line);background:var(--bg);font-size:15px}
+.presets button:hover{border-color:var(--mu)}
+.btn{min-height:44px;padding:0 14px;border-radius:9px;border:1px solid var(--line);background:var(--p2);font-weight:500;flex:none}
+.btn:disabled{opacity:.4;cursor:default}
+.ctabs{display:none;margin-bottom:12px}
+.cg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,3vw,36px)}
+.f{margin-bottom:4px}
+.f label{display:flex;justify-content:space-between;gap:8px;font-size:15px}
+.f output{color:var(--mu)}
+.sw{display:flex;align-items:center;gap:12px;min-height:44px;margin-top:10px;cursor:pointer}
+.sw input{width:22px;height:22px;accent-color:var(--st)}
+.ctl .seg{background:var(--bg)}
+
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:34px;background:transparent;margin:0;--v:50%;--c:var(--acc)}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--c) var(--v),var(--line) var(--v))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--ink);margin-top:-8px;border:4px solid var(--bg)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--c)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--ink);border:4px solid var(--bg)}
+
+/* sources */
+.big{font:600 clamp(24px,2.8vw,32px)/1.15 var(--cn);max-width:40ch;margin-bottom:14px}
+.srcg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,3vw,36px)}
+.srcg h3{display:flex;align-items:center;gap:8px}
+.srcg h3 i{width:11px;height:11px;border-radius:50%}
+.src{padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.src p{color:var(--mu);font-size:14px}
+.chip{display:inline-block;font-size:13px;padding:0 8px;border-radius:9px;margin-top:3px;color:#000;font-weight:600}
+.used{margin-top:22px;padding-top:14px;border-top:1px solid var(--line);font-size:14px;color:var(--mu);display:grid;gap:6px}
+.used b{color:var(--ink);font-weight:600}
+details{margin-top:18px;background:var(--p);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+textarea{width:100%;min-height:180px;margin:10px 0;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:14px/1.45 ui-monospace,Consolas,monospace}
+#jsMsg{margin-left:12px;font-size:14px}
+
+/* live data */
+.live{border-bottom:1px solid var(--line)}
+.lg{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:clamp(18px,3vw,36px);margin-top:14px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{font:600 15px var(--cn);letter-spacing:.03em;color:var(--mu);text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{text-align:right;padding:5px 8px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+td.hot{color:var(--al);font-weight:600}
+#jams{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#jams li{background:var(--p);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px}
+#jams b{display:block;font:600 16px var(--cn);letter-spacing:.02em}
+#jams em{font-style:normal;color:var(--al);font-weight:600}
+.badge{display:inline-block;font:600 13px Barlow,sans-serif;color:#000;background:var(--hr);border-radius:9px;padding:1px 9px;vertical-align:middle;margin-left:8px}
+#sl input:disabled{opacity:.45}
+@media(max-width:900px){.lg{grid-template-columns:minmax(0,1fr)}}
+.vm{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+.vm>div{border:1px solid var(--line);background:#000;border-radius:10px;padding:8px 12px 10px}
+.vm .l{font:600 14px var(--cn);letter-spacing:.06em;color:var(--mob)}
+.vm b{display:block;font:700 clamp(30px,4vw,44px)/1.05 var(--cn);color:var(--ink);margin-top:2px}
+.vm small{font-size:13px;color:var(--mu)}
+.q{display:inline-block;font:600 11px Barlow,sans-serif;border-radius:7px;padding:0 6px;margin-left:6px;vertical-align:middle;color:#000;background:var(--mob)}
+.q.m{background:#55625d;color:#e6f2ec}.q.z{background:var(--hr)}
+#mobGestern{margin-top:12px}
+@media(max-width:760px){.vm{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mu)}.stack td:empty{display:none}}
+
+/* dock */
+.dock{position:sticky;bottom:0;z-index:5;background:rgba(5,8,7,.94);border-top:1px solid var(--line);padding:8px max(4vw,16px) calc(8px + env(safe-area-inset-bottom,0px))}
+.dock .wrap{display:flex;align-items:center;gap:12px}
+.dock .tl{flex:1}
+.dock label{display:flex;justify-content:space-between;font-size:14px;color:var(--mu);line-height:1.2}
+.dock output{color:var(--ink);font:700 20px var(--cn)}
+.icon{width:44px;height:44px;border-radius:50%;border:0;background:var(--acc);color:#000;display:grid;place-items:center;flex:none;transition:background .3s}
+
+@media(max-width:900px){
+ .grid,.top .wrap{grid-template-columns:minmax(0,1fr)}
+ .srcg{grid-template-columns:minmax(0,1fr)}
+ .ctabs{display:flex}.cg{grid-template-columns:minmax(0,1fr)}.cg>div:not(.act){display:none}
+ .mon{height:124px}#tgM{top:66px}
+}
+@media(max-width:520px){
+ .seg button{padding:4px 9px;font-size:16px}.seg i{margin-right:5px}
+ .kpis{gap:6px}.kpi{padding:6px 8px 8px}.kpi small{display:none}
+ .sp{gap:8px}.sp b{font-size:20px}
+ .presets{overflow-x:auto;flex-wrap:nowrap;max-width:100%;padding-bottom:4px}.presets button{flex:none}
+ .dock .btn{padding:0 10px}
+}
+@media(prefers-reduced-motion:reduce){.ring,.kpi.alarm{animation:none}#map path,.lb,.row .bar i,.icon{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band top">
+ <div class="wrap">
+  <div>
+   <h1>Vitalzeichen Deutschland</h1>
+   <p id="lead" class="lead">Mobilität, Puls und Stress der 16 Bundesländer im Tagesverlauf.</p>
+   <p class="note" id="topNote">Simulation: Alle Werte stammen aus einem Modell aus Tagesrhythmus und Ersatzgrößen, nicht aus Messungen.</p>
+  </div>
+  <div class="mon">
+   <canvas id="ecg" aria-hidden="true"></canvas>
+   <span class="tag" id="tgH">EKG · Herzfrequenz</span><span class="tag" id="tgM">Mobilitätswelle</span>
+   <div class="rd" id="rdH"><b id="bpm">–</b><span>bpm, Ø bundesweit</span></div>
+   <div class="rd" id="rdM"><b id="mobN">–</b><span>Mobilität</span></div>
+  </div>
+ </div>
+</header>
+
+<main class="band">
+ <div class="wrap grid">
+  <section>
+   <div class="seg" id="tabs" role="group" aria-label="Kennzahl"></div>
+   <div class="mapbox" id="mapbox">
+    <svg id="map" role="group" aria-label="Karte der Bundesländer"></svg>
+    <div id="labels"></div>
+    <div class="tip" id="tip" aria-hidden="true"></div>
+   </div>
+   <p class="cap">Die Ringe pulsieren im Takt der Herzfrequenz jedes Landes. Hellere Fläche bedeutet einen höheren Wert. Karte: deutschlandGeoJSON (isellsoap), vereinfacht.</p>
+   <div class="det" id="detail"></div>
+  </section>
+  <section>
+   <div class="kpis" id="kpis"></div>
+   <div class="card"><h2 id="chartTitle"></h2><svg id="chart" aria-label="Tagesverlauf bundesweit"></svg><p class="src-l" id="chartSrc"></p></div>
+   <div class="card"><h2>Bundesländer um <span id="rankTime"></span></h2><div id="rank"></div></div>
+  </section>
+ </div>
+</main>
+
+<section class="band live" id="liveSec" hidden>
+ <div class="wrap">
+  <h2 class="big" id="liveHead"></h2>
+  <p class="mu" id="liveSub"></p>
+  <div class="lg">
+   <div class="scroll"><table class="stack" id="liveTab"></table></div>
+   <div><h3>Längste Verzögerungen</h3><ol id="jams"></ol></div>
+  </div>
+  <p class="src-l" id="liveSrc"></p>
+ </div>
+</section>
+
+<section class="band live" id="mobSec" hidden>
+ <div class="wrap">
+  <h2 class="big">Mobilität nach Verkehrsmittel</h2>
+  <p class="mu" id="mobSub"></p>
+  <div class="vm" id="mobKpi"></div>
+  <div class="scroll" style="margin-top:14px"><table class="stack" id="mobTab"></table></div>
+  <p class="mu" id="mobGestern"></p>
+  <p class="src-l" id="mobSrc">Autos: Autobahn-API (Staus und Sperrungen). Öffis: <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a>, Abfahrten der nächsten Stunde rund um den Hauptbahnhof der Landeshauptstadt, Echtzeit wo verfügbar. Rad: <a href="https://www.nextbike.de" target="_blank" rel="noopener">nextbike</a>-Leihräder (unterwegs = Höchststand der letzten 24 Std. an den Stationen minus jetzt), Hamburg: Verkehrszählstellen der <a href="https://iot.hamburg.de" target="_blank" rel="noopener">Urban Data Platform</a>, sonst Schätzung aus Wetter und Uhrzeit. Gestern: <a href="https://mobidata-bw.de/dataset/eco-counter-fahrradzahler" target="_blank" rel="noopener">MobiData BW</a> (Eco-Counter) und <a href="https://github.com/od-ms/radverkehr-zaehlstellen" target="_blank" rel="noopener">Stadt Münster</a>, Datenlizenz Deutschland Namensnennung 2.0. Flug: <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ADS-B-Empfängernetz), Flugzeuge in der Luft über dem Land.</p>
+ </div>
+</section>
+
+<section class="band ctl">
+ <div class="wrap">
+  <div class="ch">
+   <h2>Szenario</h2>
+   <div class="seg" id="mode" role="group" aria-label="Datengrundlage"><button data-m="1">Echtdaten</button><button data-m="0">Eigenes Szenario</button></div>
+   <div class="presets" id="presets"></div>
+   <button id="undo" class="btn" disabled>Rückgängig</button>
+   <button id="reset" class="btn">Zurücksetzen</button>
+  </div>
+  <p class="note" id="modeNote" style="margin:-6px 0 14px"></p>
+  <div class="seg ctabs" id="ctabs" role="group" aria-label="Reglergruppe"><button data-g="0" aria-pressed="true">Tag</button><button data-g="1" aria-pressed="false">Wetter und Verkehr</button><button data-g="2" aria-pressed="false">Gewichte</button></div>
+  <div class="cg" id="cg">
+   <div class="act">
+    <h3>Tag</h3>
+    <div class="seg" id="days" role="group" aria-label="Tagtyp"></div>
+    <label class="sw"><input type="checkbox" id="ev"> Fußball-Abend, Anstoß 21 Uhr</label>
+    <p class="note">Die gestrichelte Kurve im Tagesverlauf zeigt denselben Tag ohne Ihre Änderungen.</p>
+   </div>
+   <div><h3>Wetter und Verkehr</h3><div id="sl"></div></div>
+   <div><h3>Was stresst wie stark?</h3><div id="wt"></div></div>
+  </div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <h2 class="big">Mobilität ließe sich heute schon live zeigen, Stress nur über Ersatzgrößen, und Pulsdaten gibt es öffentlich nicht.</h2>
+  <p class="mu" style="margin-bottom:14px">Bezugsquellen der Originaldaten, die ein echtes Dashboard speisen könnten:</p>
+  <div class="srcg" id="src"></div>
+  <div class="used">
+   <div><b>In dieser Seite verwendet:</b></div>
+   <div>Ländergrenzen: <a href="https://github.com/isellsoap/deutschlandGeoJSON" target="_blank" rel="noopener">deutschlandGeoJSON</a> von isellsoap, Datei 2_bundeslaender/4_niedrig.geo.json, für die Karte vereinfacht.</div>
+   <div>Verkehrsmeldungen: <a href="https://verkehr.autobahn.de" target="_blank" rel="noopener">Autobahn GmbH des Bundes</a>, Autobahn-API, Meldungen per Koordinate dem Bundesland zugeordnet.</div>
+   <div>Wetter: Stationsdaten des <a href="https://opendata.dwd.de" target="_blank" rel="noopener">Deutschen Wetterdienstes</a>, abgerufen über <a href="https://brightsky.dev" target="_blank" rel="noopener">Bright Sky</a>, je Land die Station nahe der Landeshauptstadt.</div>
+   <div>Pollenflug: <a href="https://opendata.dwd.de/climate_environment/health/alerts/" target="_blank" rel="noopener">DWD Pollenflug-Gefahrenindex</a>, höchster Tageswert aller Pollenarten je Region.</div>
+   <div>Einwohnerzahlen: gerundet, ca. Stand Ende 2023, nach <a href="https://www.destatis.de" target="_blank" rel="noopener">Statistisches Bundesamt (Destatis)</a>.</div>
+   <div>Urbanität und Altersindex je Land: grobe Schätzwerte für das Modell, keine amtlichen Zahlen.</div>
+   <div>Mobilität, Herzfrequenz und Stress: vom Modell berechnet, im Echtdaten-Modus aus den echten Eingängen oben. Der Bahnstreik-Regler im Szenario bleibt ein Modell; echte Öffi-Verspätungen zeigt der Abschnitt „Mobilität nach Verkehrsmittel“.</div>
+  </div>
+  <details>
+   <summary>Eigene Länderwerte einfügen</summary>
+   <p class="mu" style="margin-top:8px">JSON-Liste je Land: Einwohner in Mio. (p), Urbanität 0–1 (u), Altersindex 0–1 (a). Das Modell rechnet sofort damit weiter.</p>
+   <textarea id="js" spellcheck="false" aria-label="Länderwerte als JSON"></textarea>
+   <button id="apply" class="btn">Übernehmen</button><span id="jsMsg" role="status"></span>
+  </details>
+ </div>
+</section>
+
+<div class="dock">
+ <div class="wrap">
+  <button id="play" class="icon" aria-label="Tag abspielen"></button>
+  <div class="tl"><label for="hour"><span>Uhrzeit</span><output id="hourOut"></output></label><input type="range" id="hour" min="0" max="23.75" step="0.25"></div>
+  <button id="now" class="btn">Jetzt</button>
+ </div>
+</div>
+
+<script>
+const GEO={"BW":{"d":"M190.5,420.2L189.8,427.0L191.5,427.6L193.7,424.3L194.6,427.6L197.6,424.3L199.7,426.3L199.5,430.1L201.8,433.9L199.1,438.0L201.1,438.9L203.8,435.6L203.0,437.7L204.5,437.7L204.9,443.8L208.8,443.7L211.2,438.8L212.2,441.7L214.1,441.6L212.8,446.6L216.3,450.6L213.5,451.8L214.4,454.1L213.2,455.0L215.2,455.9L215.8,459.5L213.6,461.4L214.8,461.7L214.3,465.7L220.8,470.3L218.3,473.8L220.6,474.3L220.6,478.4L225.7,479.1L230.8,486.4L229.4,488.7L230.8,489.9L229.4,493.4L230.5,496.3L228.6,499.2L232.7,506.0L228.5,507.9L229.9,505.3L228.3,505.0L225.5,508.5L224.9,505.5L221.6,504.4L220.7,507.6L224.1,511.9L222.7,512.2L223.5,518.6L219.3,519.4L219.9,520.9L216.5,523.6L209.6,523.9L209.9,526.2L206.3,530.1L211.1,537.9L212.0,545.8L214.8,552.3L214.6,558.8L211.9,563.5L213.2,565.3L213.0,569.7L211.6,570.6L214.4,574.7L211.1,577.1L213.5,579.2L214.1,585.9L211.9,586.0L211.4,589.0L208.9,584.8L206.0,587.8L200.0,585.8L195.2,591.4L186.3,593.1L183.0,587.9L173.9,586.0L160.5,574.4L167.0,581.2L169.2,586.6L166.4,587.8L157.9,580.3L158.8,581.8L155.4,581.6L158.6,584.5L152.9,587.7L151.1,585.4L152.1,583.5L148.8,580.8L147.0,582.6L148.3,585.7L144.8,584.4L144.9,578.9L143.0,579.2L141.3,575.8L140.0,578.9L139.5,575.9L136.9,575.1L137.3,577.1L132.2,578.6L128.8,585.8L132.1,588.6L138.6,585.9L139.9,588.0L138.3,588.3L137.7,592.0L134.6,589.0L131.5,591.6L133.3,593.2L130.5,594.3L125.1,594.0L123.2,590.9L118.9,590.0L113.2,595.0L106.1,596.0L103.4,592.5L100.0,592.4L92.5,597.0L90.6,595.0L93.0,594.3L92.5,592.6L89.4,593.5L85.3,587.3L86.9,569.9L90.1,562.5L87.5,557.6L87.9,550.9L92.3,543.0L93.7,536.6L96.2,534.4L95.6,529.0L99.2,519.9L99.2,513.6L107.3,500.8L113.1,497.1L118.6,484.9L123.4,481.2L126.7,473.6L128.0,463.0L133.1,457.7L131.1,455.2L133.3,453.1L133.5,450.5L131.8,450.6L134.0,446.7L130.9,446.0L131.9,444.2L129.5,437.9L130.0,435.3L138.1,440.1L139.7,438.0L138.5,433.1L143.3,432.0L142.5,435.8L144.9,440.3L153.4,441.2L152.3,444.1L149.8,443.9L150.4,446.7L148.4,448.5L151.2,449.6L156.1,445.1L156.0,441.1L164.9,440.4L162.8,438.4L163.7,435.5L171.1,435.2L173.8,429.7L179.0,430.6L179.4,425.3L178.0,423.9L176.3,425.9L177.4,424.1L173.5,423.3L174.9,423.0L174.3,420.9L183.5,419.4L186.7,422.9L186.6,420.0ZM143.9,582.9L144.6,584.4L141.5,584.5Z","cx":160.8,"cy":517.2},"BY":{"d":"M214.4,359.2L217.8,358.9L219.3,362.1L224.3,363.6L227.8,369.2L227.2,371.5L230.4,370.9L232.2,374.8L237.7,376.5L238.0,384.8L243.5,386.8L244.1,383.0L250.1,382.9L243.2,377.1L243.5,374.2L248.9,371.8L254.3,371.8L257.1,375.6L257.1,373.8L259.4,375.6L262.8,373.8L265.1,376.7L264.2,379.9L269.7,381.6L271.2,373.7L269.5,364.9L273.2,364.0L274.4,361.4L278.5,361.9L277.9,366.9L279.3,369.3L281.0,368.4L283.0,373.1L286.5,370.7L296.1,369.2L298.1,371.6L303.7,368.9L305.9,371.5L305.7,374.8L312.9,377.9L313.5,380.3L310.9,382.4L316.5,387.1L316.5,393.8L319.6,395.3L319.3,397.7L330.9,403.7L330.2,407.3L333.8,408.3L331.5,415.3L330.0,415.5L330.0,419.1L326.6,421.9L328.6,425.7L332.8,427.2L332.7,431.6L334.6,432.2L335.8,438.6L338.6,439.6L338.0,443.6L339.4,447.4L344.2,449.9L345.5,453.7L353.8,454.0L357.8,457.2L358.0,460.4L365.1,467.8L365.0,470.1L370.8,472.0L376.1,477.4L377.1,483.7L380.7,486.2L381.4,484.0L385.2,484.0L389.3,490.7L393.3,491.4L397.5,499.6L395.1,503.5L397.0,509.8L396.2,513.8L392.7,518.7L381.0,513.4L377.7,515.9L378.6,519.7L376.4,530.6L370.3,536.4L360.6,538.2L349.6,544.4L343.9,551.2L356.2,572.1L351.7,581.7L356.9,581.8L360.2,584.8L361.4,588.9L358.5,593.2L358.8,600.3L356.8,602.6L354.6,601.7L346.2,595.1L345.3,593.5L347.6,590.7L344.8,588.5L345.4,586.0L336.6,585.8L335.2,589.3L331.7,589.8L328.2,584.1L319.5,586.0L319.2,581.0L315.3,584.2L317.0,591.9L307.5,590.3L299.6,593.7L288.7,592.2L285.9,599.0L278.8,598.9L276.4,602.1L278.2,604.2L274.1,603.7L270.8,608.5L268.3,608.5L269.4,605.1L256.1,608.1L253.6,601.7L250.4,601.7L253.2,598.7L251.4,596.9L245.9,598.6L237.4,594.1L235.5,597.1L229.1,593.2L229.2,600.1L230.6,600.9L231.1,605.2L229.2,609.5L227.0,609.8L223.7,615.5L216.2,618.1L219.0,608.4L212.5,611.4L211.1,606.9L212.4,606.4L212.2,603.3L207.6,601.0L206.3,595.9L201.5,597.5L198.5,595.9L197.9,592.3L194.7,596.7L188.8,594.0L190.9,591.0L195.8,591.1L200.0,585.8L206.0,587.8L208.9,584.8L211.4,589.0L211.9,586.0L214.1,585.9L213.5,579.2L211.1,577.1L214.4,574.7L211.6,570.6L213.0,569.7L213.2,565.3L211.9,563.5L214.6,558.8L214.8,552.3L212.0,545.8L211.1,537.9L206.3,530.1L209.9,526.2L209.6,523.9L216.5,523.6L219.9,520.9L219.3,519.4L223.5,518.6L222.7,512.2L224.1,511.9L220.7,507.6L221.6,504.4L224.9,505.5L225.5,508.5L228.3,505.0L229.9,505.3L228.5,507.9L232.7,506.0L228.6,499.2L230.5,496.3L229.4,493.4L230.8,489.9L229.4,488.7L230.8,486.4L225.7,479.1L220.6,478.4L220.6,474.3L218.3,473.8L220.8,470.3L214.3,465.7L214.8,461.7L213.6,461.4L215.8,459.5L215.2,455.9L213.2,455.0L214.4,454.1L213.5,451.8L216.3,450.6L212.8,446.6L214.1,441.6L212.2,441.7L211.2,438.8L208.8,443.7L205.7,444.1L204.0,442.9L203.8,435.6L201.1,438.9L199.1,438.0L201.8,433.6L198.2,424.3L194.9,427.6L193.7,424.3L190.9,427.6L189.5,426.4L190.7,419.3L186.6,420.0L186.7,422.9L183.5,419.4L177.1,420.1L173.5,423.3L177.4,424.1L175.7,424.7L176.9,426.2L178.6,424.1L179.7,426.8L179.0,430.6L173.8,429.7L169.9,435.8L164.5,436.1L161.9,433.8L163.9,430.6L163.0,426.8L166.4,422.7L164.1,421.5L165.5,418.6L163.5,418.9L163.4,414.9L160.6,414.6L159.9,403.3L161.6,403.0L160.7,399.2L158.0,398.4L160.0,393.7L165.1,392.7L166.8,393.2L166.7,395.6L170.0,390.8L176.9,392.1L179.0,396.2L184.0,395.3L184.6,389.4L183.2,388.8L183.0,383.5L190.9,384.3L189.8,383.1L190.6,381.3L195.1,378.0L195.2,369.7L201.9,371.1L205.7,369.3L211.4,359.8Z","cx":278.1,"cy":485.6},"BE":{"d":"M364.1,197.8L366.8,198.7L367.5,195.2L369.6,195.6L370.3,192.9L374.4,195.7L379.6,193.5L378.7,192.6L380.0,191.4L382.3,194.1L381.6,198.2L389.0,203.0L386.7,207.7L394.1,210.2L388.8,218.0L388.3,215.0L380.3,213.7L379.7,211.6L377.3,212.4L377.5,215.1L368.6,211.6L363.1,214.1L360.8,211.8L364.9,204.8L362.2,203.6Z","cx":376.3,"cy":205.3},"BB":{"d":"M399.6,126.2L401.5,132.6L417.5,131.9L417.2,136.6L410.5,145.1L418.4,145.4L421.4,141.1L426.4,140.1L427.8,145.1L423.8,151.5L424.8,155.0L423.7,159.7L412.6,168.8L413.3,175.3L411.6,178.4L422.5,184.8L428.7,192.8L437.2,198.9L435.3,202.6L436.8,205.3L431.8,213.4L434.5,220.2L433.8,221.8L440.2,225.7L438.7,235.1L442.3,238.9L439.3,252.2L434.5,257.6L442.1,271.0L442.2,276.0L439.5,276.3L438.5,280.2L433.8,278.5L422.5,284.1L413.2,280.6L410.1,284.5L410.9,285.7L408.1,285.7L409.6,288.3L406.3,294.1L404.2,292.2L394.7,295.1L383.8,294.4L377.0,287.8L375.7,290.1L372.8,288.9L370.3,293.2L367.7,292.2L367.2,289.6L365.7,289.9L367.3,283.8L366.2,279.7L359.3,272.5L366.0,267.1L363.0,256.8L364.2,254.8L358.5,255.0L358.9,252.6L355.3,252.6L354.8,249.9L349.4,250.1L349.1,247.5L346.1,248.0L340.5,244.1L333.9,246.3L330.3,242.1L328.2,243.5L317.6,231.7L321.6,227.3L319.2,225.0L322.4,217.7L321.2,216.5L322.1,213.0L320.7,212.1L323.5,207.2L318.7,203.6L316.8,205.9L315.3,205.0L316.3,203.0L314.1,203.5L316.0,199.8L315.5,195.7L318.8,195.4L318.6,190.7L316.8,188.6L317.5,184.0L319.6,182.2L318.5,177.2L299.1,173.4L298.2,171.9L299.4,169.9L291.5,167.7L291.2,165.4L288.5,165.1L288.8,162.7L283.0,162.3L279.9,159.7L274.4,161.7L270.7,157.8L276.9,157.3L276.9,154.9L284.0,156.2L285.8,153.0L285.2,149.1L288.7,146.8L298.5,148.2L297.0,146.1L308.1,142.1L309.4,136.8L315.2,139.3L318.3,137.9L319.8,140.6L326.5,142.2L328.8,146.3L339.8,145.9L340.1,148.0L344.4,148.4L343.4,150.4L344.6,151.3L355.0,150.4L353.4,152.4L355.2,153.3L362.1,147.0L365.2,146.2L367.6,148.9L371.1,144.0L376.2,146.5L377.8,142.5L382.2,140.8L383.3,134.4L387.0,133.6L391.2,127.9L397.1,126.6L394.7,125.3L395.2,121.9L396.6,125.1ZM380.0,191.4L378.7,192.6L379.6,193.5L374.4,195.7L370.3,192.9L369.6,195.6L367.5,195.2L366.8,198.7L362.9,198.6L364.1,200.1L362.2,203.6L364.9,204.8L361.0,212.6L363.1,214.1L371.3,212.0L377.5,215.1L377.3,212.4L379.7,211.6L380.3,213.7L388.3,215.0L388.8,218.0L392.9,213.1L393.9,209.3L386.7,207.7L389.0,203.0L381.6,198.2L382.3,194.1Z","cx":375.9,"cy":207.4},"HB":{"d":"M157.6,155.6L155.7,156.0L157.9,158.0L156.4,158.6L157.4,161.8L155.1,164.6L151.7,162.3L149.3,163.9L147.1,161.3L145.0,162.8L139.8,152.7L132.9,147.7L138.4,148.7L138.2,151.0L149.9,152.6L151.4,155.0L155.7,153.3Z","cx":148.4,"cy":157.1},"HH":{"d":"M211.3,109.1L217.6,107.3L214.8,111.4L219.0,115.7L215.4,121.9L224.1,130.5L220.0,133.8L216.5,133.6L210.4,128.3L207.5,131.9L203.1,132.2L203.7,129.6L200.9,131.1L196.0,125.0L196.3,121.1L194.1,120.9L195.9,115.3L199.1,118.8L203.1,113.5L211.3,111.4Z","cx":208.9,"cy":122.2},"HE":{"d":"M182.9,273.8L189.3,273.3L192.4,277.6L187.5,282.4L190.2,286.4L190.2,290.4L186.6,292.6L186.1,296.1L194.4,299.9L196.4,296.6L194.7,298.1L193.2,294.4L198.8,290.8L201.3,294.0L200.6,290.8L203.4,290.5L206.4,301.1L210.6,301.7L211.5,305.8L219.5,308.8L218.3,314.3L216.3,311.7L213.9,312.5L216.6,314.3L215.1,319.3L218.7,321.7L215.5,324.0L209.9,322.5L208.7,325.1L211.1,327.7L205.2,327.7L205.2,329.5L207.3,328.6L206.7,330.9L208.5,329.8L210.9,332.7L208.8,334.2L208.8,336.8L205.3,337.7L205.6,340.9L203.8,342.3L204.7,344.4L201.5,351.9L205.1,352.8L205.3,349.6L210.2,349.1L212.0,352.7L209.6,354.1L210.9,358.6L209.7,363.6L206.0,369.0L200.2,371.1L195.8,369.1L194.8,378.9L190.6,381.3L189.8,383.1L190.9,384.3L183.0,383.5L183.2,388.8L184.6,389.4L184.0,395.3L179.0,396.2L176.9,392.1L170.0,390.8L166.7,395.6L166.8,393.2L165.1,392.7L159.1,395.2L158.0,399.0L160.7,399.2L161.6,403.0L159.9,403.3L160.6,414.6L163.4,414.9L163.5,418.9L165.5,418.6L164.1,421.5L166.4,422.7L163.0,426.8L163.9,430.6L161.9,432.3L163.7,435.5L162.8,438.4L164.9,440.4L156.0,441.1L156.1,445.1L149.3,449.6L149.8,443.9L152.3,444.1L153.4,441.2L144.9,440.3L142.5,435.8L143.3,432.0L138.5,433.1L139.7,438.0L136.4,440.2L128.3,432.8L126.7,427.0L132.9,420.9L130.0,421.1L127.9,416.8L128.4,414.4L126.1,411.9L126.0,405.8L122.4,401.3L118.1,400.0L103.3,404.9L98.2,398.4L102.4,392.4L105.9,394.5L106.1,391.5L103.8,389.2L104.8,386.5L109.1,384.1L111.2,385.8L112.6,384.3L111.4,381.4L115.7,380.9L112.9,373.0L108.0,369.9L110.3,367.2L108.6,364.3L109.4,361.0L111.6,358.6L116.8,359.1L117.4,355.2L114.7,349.2L117.7,344.5L115.3,340.1L122.5,333.0L127.6,334.8L132.1,330.6L132.0,326.5L136.3,322.6L134.4,320.6L135.4,316.1L145.2,315.2L143.9,313.2L147.6,307.5L146.0,303.1L138.6,304.2L137.2,301.0L143.6,294.0L156.2,293.1L156.7,289.8L155.2,289.9L153.9,285.8L157.8,283.6L163.5,284.3L163.9,288.7L169.6,287.4L177.0,276.9L175.3,275.2L182.3,271.8Z","cx":160.2,"cy":355.0},"MV":{"d":"M332.4,48.6L339.1,51.9L354.3,52.3L346.4,54.6L338.2,53.3L335.2,55.0L336.0,56.6L328.2,56.9L324.5,62.7L325.6,64.8L324.7,65.8L329.4,67.2L326.9,64.7L333.1,60.1L334.0,56.9L335.9,58.6L339.8,56.0L339.2,54.6L342.0,54.9L341.5,55.7L343.0,57.6L345.6,55.6L346.7,59.6L357.1,52.2L357.4,55.5L360.8,57.9L359.9,59.6L361.4,64.6L370.3,68.3L373.3,72.6L371.9,74.2L376.7,73.0L375.0,75.6L376.5,74.5L378.7,79.7L380.9,80.1L380.3,77.1L390.6,73.3L396.0,78.7L392.9,84.5L401.3,93.0L396.9,97.4L402.5,94.1L400.9,87.6L403.9,87.6L403.6,92.0L404.8,89.8L407.7,91.4L407.9,87.1L404.3,81.8L401.2,81.8L401.8,84.0L398.8,86.9L399.6,83.7L398.6,83.0L394.2,85.3L396.3,79.0L393.2,74.3L395.9,72.7L399.2,78.8L406.3,82.5L416.5,92.3L414.8,93.5L416.3,97.5L407.5,96.8L400.6,99.5L396.0,98.0L407.5,106.2L419.6,107.4L416.2,110.3L419.1,110.6L419.9,115.7L421.7,116.9L420.6,122.9L424.2,129.5L426.2,139.7L421.4,141.1L418.4,145.4L410.5,145.1L417.2,136.6L417.5,131.9L401.5,132.6L399.6,126.1L396.6,125.1L395.2,121.9L394.7,125.3L397.1,126.6L391.2,127.9L387.0,133.6L383.3,134.4L382.2,140.8L377.8,142.5L376.2,146.5L371.1,144.0L367.6,148.9L365.2,146.2L362.1,147.0L355.2,153.3L353.4,152.4L355.0,150.4L344.6,151.3L343.4,150.4L344.4,148.4L340.1,148.0L339.8,145.9L328.8,146.3L326.5,142.2L319.8,140.6L318.3,137.9L315.2,139.3L309.4,136.8L308.1,142.1L304.4,144.7L301.6,144.1L300.3,146.4L297.0,146.1L298.5,148.2L294.2,149.0L288.7,146.8L284.6,149.7L285.8,153.0L284.0,156.2L276.9,154.9L276.3,157.3L266.4,155.1L267.0,151.6L260.6,147.6L256.9,139.3L253.2,138.0L249.2,141.4L242.8,135.8L237.3,136.3L239.4,129.1L248.5,124.9L248.5,120.0L253.4,119.6L254.6,112.3L245.2,106.4L244.6,99.4L245.7,96.2L251.0,92.5L252.3,94.6L255.4,93.9L251.7,92.8L252.0,90.3L266.1,85.6L270.0,88.0L270.0,92.0L273.8,90.1L279.7,94.7L281.1,89.3L279.1,90.0L279.2,87.1L278.4,89.9L276.4,89.6L275.9,87.0L281.6,85.0L280.3,88.9L281.5,89.3L282.9,84.3L285.5,84.3L288.2,79.8L287.1,78.7L283.5,83.0L283.2,81.2L291.0,74.7L299.4,75.4L311.0,72.4L311.2,74.8L312.8,75.0L313.7,73.2L311.4,72.5L323.4,63.3ZM377.4,32.8L374.7,36.7L376.9,41.2L389.7,42.4L389.2,45.7L384.3,50.4L386.3,54.9L389.4,55.2L394.1,59.9L391.6,62.3L392.0,65.2L388.1,63.4L391.0,61.1L386.3,61.9L389.9,59.3L386.5,60.7L384.9,59.0L378.6,60.3L375.7,65.4L373.6,65.6L376.8,66.7L375.6,69.4L370.5,67.0L372.0,67.5L372.7,64.9L369.5,66.8L366.0,65.5L365.7,63.4L363.0,64.5L365.3,63.1L361.8,60.6L362.4,57.5L369.1,56.6L366.6,52.9L363.5,53.0L369.4,49.0L367.4,48.5L367.5,46.5L364.0,47.0L363.2,43.7L368.8,43.3L371.2,46.3L370.8,43.2L374.4,41.1L372.9,43.5L374.8,42.7L376.6,47.9L381.2,48.9L381.0,43.5L375.7,41.6L374.4,38.3L368.2,42.7L370.1,35.8L364.1,42.7L368.5,34.7ZM365.2,47.8L367.4,49.8L362.1,51.9ZM362.9,39.1L363.9,41.1L361.6,40.8L361.9,44.4L359.3,50.7L361.0,40.2Z","cx":331.3,"cy":108.9},"NI":{"d":"M142.5,95.3L146.3,99.3L152.5,100.4L159.1,99.8L163.0,96.0L172.5,97.1L183.4,110.4L185.3,116.5L196.3,121.1L196.0,125.0L200.9,131.1L202.7,128.7L204.0,130.5L203.1,132.2L206.9,132.2L210.4,128.3L216.5,133.6L224.1,130.8L236.4,136.6L242.8,135.8L249.2,141.4L253.8,138.1L256.9,139.3L260.6,147.6L267.0,151.6L266.4,155.1L270.4,155.7L273.5,161.1L279.9,159.7L287.0,163.3L285.1,166.2L282.7,165.9L282.3,170.6L273.1,175.7L259.3,172.6L256.8,173.2L254.4,177.5L245.6,177.5L247.1,187.8L248.9,187.6L253.3,196.8L256.1,195.6L253.9,200.0L257.7,205.9L254.6,205.9L254.0,208.5L261.1,215.2L256.6,218.1L261.7,226.9L258.2,229.2L260.6,231.5L259.7,234.1L254.7,236.4L256.0,240.2L242.0,240.5L235.6,243.9L240.2,247.8L238.0,249.3L240.2,252.2L236.3,256.5L236.3,261.9L239.0,263.9L242.6,272.8L239.4,274.8L240.6,279.6L237.7,278.1L233.6,280.2L226.5,277.4L225.1,282.5L219.5,286.5L217.4,285.6L214.8,288.8L215.7,289.7L210.4,289.1L204.9,293.7L203.4,290.5L200.6,290.8L201.3,294.0L198.8,290.8L193.2,294.4L194.7,298.1L196.4,296.6L194.4,299.9L186.1,296.1L186.6,292.6L190.2,290.4L190.2,286.4L187.5,282.4L192.4,277.6L189.3,273.3L177.2,272.5L178.5,268.4L177.5,263.8L180.6,261.1L179.9,257.3L181.3,256.1L175.2,256.3L175.6,253.0L172.0,250.4L172.2,247.2L167.1,246.4L168.3,244.9L167.0,242.0L167.8,239.1L165.1,237.4L166.2,235.0L159.3,234.3L157.6,229.3L160.7,230.4L160.3,227.2L162.1,226.5L156.5,222.6L164.4,212.9L163.1,209.7L165.1,207.0L162.9,205.3L160.8,205.1L155.3,212.9L151.2,213.9L143.9,213.5L143.6,205.0L141.2,202.7L134.0,204.1L130.2,209.2L123.9,208.2L124.3,212.6L130.8,215.9L132.1,219.7L130.9,228.0L134.6,229.9L128.8,236.0L122.2,234.1L118.5,238.9L110.4,239.3L107.5,241.8L103.2,237.9L109.3,235.6L109.7,231.1L103.9,229.0L106.6,222.9L105.3,220.6L108.2,220.1L105.7,215.6L94.9,213.0L93.6,208.7L89.7,207.1L88.0,210.7L89.5,211.5L88.4,215.0L74.1,223.9L62.8,225.5L60.8,221.5L63.3,214.5L59.7,207.6L56.9,210.2L45.2,206.5L43.7,200.8L47.9,200.1L45.7,198.1L46.7,193.6L61.9,194.5L64.0,177.9L72.3,166.0L72.0,158.0L70.6,155.9L73.8,152.9L73.4,150.0L72.8,147.3L69.5,146.9L71.7,139.7L60.7,139.2L59.3,137.3L61.8,125.7L61.0,123.7L66.0,123.7L63.8,120.3L67.2,116.2L75.0,111.8L85.6,112.8L109.6,109.7L111.0,115.1L114.3,115.1L117.3,122.0L116.5,125.2L112.0,125.8L112.5,129.1L121.3,134.3L124.5,129.0L124.5,124.6L120.2,124.7L122.3,117.6L134.4,121.9L136.4,124.3L134.5,126.2L137.1,124.9L132.7,111.0L136.4,99.9ZM134.5,150.3L139.8,152.7L145.0,162.8L147.1,161.3L149.3,163.9L151.7,162.3L155.1,164.6L157.4,161.8L156.4,158.6L157.9,158.0L155.7,156.0L157.6,155.6L155.7,153.3L151.4,155.0L149.9,152.6L138.2,151.0L138.4,148.7L132.9,147.7ZM133.5,92.3L134.3,93.4L132.9,93.6ZM109.3,103.7L109.9,107.0L108.2,105.0ZM103.7,103.1L107.2,104.6L101.2,103.7ZM94.3,104.2L99.2,104.6L92.3,105.9ZM87.7,106.0L90.4,106.7L82.5,108.4L83.3,106.2ZM78.9,107.8L80.6,108.5L77.2,108.4ZM75.0,108.7L76.3,108.9L66.2,110.1ZM62.3,111.7L64.1,112.0L52.2,113.6ZM54.5,114.2L54.3,116.3L52.7,115.3ZM47.6,116.9L50.0,118.2L45.6,119.7L47.0,121.8L41.1,118.6Z","cx":167.0,"cy":183.9},"NW":{"d":"M141.8,203.2L143.6,205.0L143.9,213.5L145.4,214.0L155.3,212.9L160.8,205.1L164.8,206.4L162.7,216.5L159.7,217.5L156.5,222.6L162.1,226.5L160.3,227.2L160.7,230.4L157.6,229.3L159.3,234.3L166.2,235.0L165.1,237.4L167.8,239.1L167.0,242.0L168.3,244.9L167.1,246.4L172.2,247.2L172.0,250.4L175.6,253.0L175.2,256.3L181.3,256.1L179.9,257.3L180.6,261.1L177.3,265.0L178.5,268.4L177.2,272.5L180.6,272.7L175.3,275.2L177.0,276.9L169.6,287.4L163.9,288.7L163.8,284.6L160.4,282.7L153.9,285.8L155.2,289.9L156.7,289.8L156.2,293.1L143.6,294.0L140.1,297.1L137.0,301.9L138.6,304.2L145.4,302.3L147.6,307.5L143.9,313.2L145.2,315.2L135.4,316.1L134.4,320.6L136.3,322.6L132.0,326.5L132.1,330.6L127.6,334.8L122.5,333.0L115.3,340.1L117.7,344.2L116.4,347.7L111.4,347.4L107.5,341.4L107.5,335.9L100.6,333.0L101.6,329.5L98.9,328.1L95.8,330.1L97.3,335.9L92.1,337.9L93.4,340.2L92.0,342.0L78.2,346.1L76.2,352.4L70.2,353.7L69.8,351.6L66.8,355.6L62.2,355.3L56.0,358.9L56.1,361.0L53.8,361.4L54.7,366.1L52.7,367.4L49.7,364.3L47.1,365.6L49.9,375.0L44.9,376.5L43.3,373.9L41.6,375.9L39.9,372.5L32.2,376.2L32.6,374.2L29.3,372.2L29.8,377.2L26.7,372.6L28.4,367.4L26.2,363.6L21.0,362.9L18.4,359.1L23.7,353.9L18.5,353.5L18.5,350.6L15.8,346.6L11.3,345.3L10.5,341.4L8.1,339.8L11.2,338.3L10.9,335.9L13.5,335.7L14.0,329.8L10.6,328.9L11.4,325.0L5.1,325.4L3.5,319.6L8.4,320.9L10.6,316.2L18.4,311.6L17.1,309.9L19.4,308.5L14.4,309.8L13.8,304.3L21.4,294.8L20.6,282.8L14.4,275.9L15.8,271.5L11.8,270.1L12.4,267.1L8.1,265.1L10.1,263.0L8.5,258.0L13.3,255.4L18.3,256.9L15.2,253.5L17.8,252.2L30.5,258.5L29.8,254.6L33.7,256.2L44.1,251.0L46.6,252.7L51.4,247.4L51.2,245.1L44.4,241.5L44.6,238.9L46.6,238.8L47.9,235.2L53.2,234.6L59.1,226.6L67.2,223.5L74.1,223.9L88.4,215.0L89.5,211.5L88.0,210.7L89.7,207.1L93.6,208.7L94.9,213.0L105.7,215.6L108.2,220.1L105.3,220.6L106.6,222.9L103.9,229.0L110.1,231.9L108.8,232.3L109.3,235.6L103.2,237.9L104.8,240.8L118.5,238.9L122.2,234.1L128.8,236.0L134.6,229.9L130.9,228.0L132.1,219.7L130.8,215.9L124.3,212.6L123.6,208.5L130.2,209.2L134.0,204.1Z","cx":87.3,"cy":285.9},"RP":{"d":"M98.9,328.1L101.6,329.5L100.6,333.0L107.5,335.9L107.5,341.4L111.4,347.4L114.8,347.1L115.8,354.3L117.5,355.8L115.8,360.3L111.6,358.6L109.4,361.0L108.6,364.3L110.3,367.2L108.0,369.9L112.9,373.0L115.7,380.9L111.4,381.4L112.6,384.3L111.2,385.8L109.1,384.1L104.8,386.5L103.8,389.2L106.1,391.5L105.9,394.5L102.4,392.4L98.2,398.4L103.3,404.9L121.6,400.4L126.0,405.8L126.1,411.9L128.4,414.4L127.9,416.8L130.0,421.1L132.9,420.9L126.7,427.0L130.0,435.3L129.5,437.9L131.9,444.2L130.9,446.0L134.0,446.7L131.8,450.6L133.5,450.5L133.3,453.1L131.1,455.2L133.1,457.7L128.2,462.4L126.7,473.6L120.8,484.0L113.3,482.4L105.7,477.1L102.3,478.9L98.9,476.5L92.5,477.9L85.6,473.8L83.7,468.2L76.9,468.0L73.8,462.1L78.5,458.4L79.6,451.7L73.9,450.2L72.0,446.8L74.7,443.7L73.5,441.1L74.8,438.7L73.3,438.5L72.9,434.7L70.1,436.3L60.9,430.5L40.0,440.5L28.6,438.3L27.9,436.2L30.5,432.8L30.9,428.9L35.4,424.4L36.0,417.7L29.9,416.8L27.8,414.1L25.3,415.6L25.2,413.2L21.6,411.1L20.7,406.4L18.0,406.2L14.8,397.9L17.1,388.9L19.3,387.6L18.3,383.9L23.5,381.6L24.8,377.4L30.7,377.1L28.7,372.5L32.6,374.2L32.2,376.2L39.9,372.5L41.6,375.9L43.3,373.9L44.9,376.5L49.9,375.0L47.1,365.6L49.7,364.3L52.7,367.4L54.7,366.1L53.8,361.4L56.1,361.0L56.0,358.9L62.2,355.3L66.8,355.6L69.8,351.6L70.2,353.7L76.2,352.4L78.2,346.1L92.0,342.0L93.4,340.2L92.1,337.9L97.3,335.9L95.8,330.1Z","cx":81.7,"cy":409.2},"SL":{"d":"M61.2,430.7L70.1,436.3L72.9,434.7L73.3,438.5L74.8,438.7L73.5,441.1L74.7,443.7L72.0,446.8L73.9,450.2L79.6,451.7L78.5,458.4L73.8,462.1L77.3,470.1L69.2,472.4L64.2,469.3L62.2,472.6L61.0,466.7L55.6,463.9L51.5,464.6L52.5,467.4L51.2,469.6L46.4,468.5L42.9,459.4L37.9,453.9L39.5,452.6L36.4,447.2L31.3,444.1L27.4,444.8L28.3,438.3L40.0,440.5L56.4,431.1Z","cx":57.4,"cy":450.9},"ST":{"d":"M288.5,164.5L291.2,165.4L291.5,167.7L299.4,169.9L298.2,171.9L299.1,173.4L318.5,177.2L319.6,182.2L317.5,184.0L316.8,188.6L318.6,190.7L318.8,195.4L315.5,195.7L316.0,199.8L314.1,203.5L316.3,203.0L315.3,205.0L316.8,205.9L318.7,203.6L323.5,207.2L320.7,212.1L322.1,213.0L321.2,216.5L322.4,217.7L319.2,225.0L321.6,227.3L317.6,231.7L320.5,236.7L328.2,243.5L330.9,242.4L333.9,246.3L340.5,244.1L346.1,248.0L349.1,247.5L349.4,250.1L354.8,249.9L355.3,252.6L358.9,252.6L358.5,255.0L364.2,254.8L363.0,256.8L366.0,267.1L358.1,273.3L356.9,271.0L353.9,273.3L348.3,269.9L345.6,272.8L341.1,271.5L338.7,275.0L319.0,278.9L316.8,281.8L317.1,285.3L314.4,287.0L316.7,290.2L316.6,297.5L314.5,298.3L317.4,306.5L315.8,309.1L317.6,309.1L317.0,312.3L319.0,313.2L318.1,314.6L321.4,316.2L319.5,320.2L321.9,320.8L318.3,328.0L316.2,325.1L307.6,325.8L305.6,323.8L306.2,322.3L300.9,318.8L295.0,320.2L290.3,314.7L280.5,315.0L280.6,308.5L275.3,306.2L281.0,300.0L277.1,296.5L276.9,293.3L273.3,291.2L256.8,290.7L257.7,289.8L255.6,289.6L256.0,285.7L254.2,284.3L254.8,281.3L251.5,277.8L254.2,276.6L253.6,274.8L242.6,272.8L239.0,263.9L236.3,261.9L236.3,256.5L240.2,252.2L238.0,249.3L240.2,247.8L236.8,246.3L235.9,243.3L238.9,243.7L242.0,240.5L256.0,240.2L254.7,236.4L259.7,234.1L260.6,231.5L258.2,229.2L261.7,226.9L256.6,218.1L261.1,215.2L254.0,208.5L254.6,205.9L257.7,205.9L253.9,200.0L256.1,195.6L253.3,196.8L248.9,187.6L247.1,187.8L245.6,177.5L254.4,177.5L256.8,173.2L259.3,172.6L273.1,175.7L282.3,170.6L283.0,165.6L289.4,163.3Z","cx":292.2,"cy":243.8},"SN":{"d":"M350.1,270.5L353.9,273.3L356.9,271.0L361.0,275.7L364.5,276.4L364.2,279.3L367.4,282.3L365.7,289.9L367.2,289.6L367.7,292.2L370.3,293.2L372.8,288.9L375.7,290.1L377.0,287.8L383.8,294.4L394.7,295.1L404.2,292.2L406.3,294.1L409.6,288.3L408.1,285.7L410.9,285.7L410.1,284.5L413.2,280.6L422.5,284.1L433.8,278.5L438.5,280.2L439.7,276.3L442.1,282.3L450.6,284.7L453.3,287.8L453.5,295.7L456.5,299.2L456.9,304.7L451.6,324.3L446.2,332.2L445.4,337.1L435.9,335.1L437.8,329.0L433.3,329.7L435.0,324.5L430.4,322.3L430.4,319.6L429.9,322.0L425.2,323.0L420.1,319.4L417.8,325.8L425.4,328.2L424.0,332.4L418.2,332.6L408.5,339.4L403.3,339.1L400.4,340.7L400.6,343.9L398.2,345.9L383.3,346.3L382.1,352.4L379.1,355.5L374.7,351.8L372.3,356.7L368.4,355.8L365.8,363.1L357.8,362.4L357.5,367.1L355.0,369.9L347.7,366.4L341.5,371.2L337.1,369.5L332.2,371.0L331.1,375.0L324.7,380.8L322.9,388.4L320.7,388.2L320.7,384.6L318.2,382.6L319.2,380.8L316.3,380.5L316.3,377.1L312.6,377.9L305.5,374.5L305.9,371.5L301.4,367.4L304.6,366.5L305.2,363.9L300.7,359.5L307.6,352.1L308.6,358.6L314.8,356.8L314.3,352.7L320.6,352.1L323.4,348.3L318.7,343.6L321.6,340.8L319.6,337.5L329.0,335.7L331.1,331.7L339.6,329.4L337.4,323.5L333.3,323.4L333.9,321.4L332.5,321.9L332.2,318.4L329.9,316.6L318.1,314.6L319.0,313.2L317.0,312.3L317.6,309.1L315.8,309.1L317.4,306.5L314.5,298.3L316.6,297.5L316.7,290.2L314.4,287.0L317.1,285.3L316.5,282.4L319.0,278.9Z","cx":373.7,"cy":319.6},"SH":{"d":"M260.7,44.6L268.8,46.8L272.7,55.1L263.1,55.0L261.9,51.6L257.7,52.0L258.1,47.8ZM129.0,4.4L130.7,6.6L126.3,10.5L127.0,15.6L130.1,17.6L149.0,14.5L169.4,19.3L172.3,23.5L178.5,20.4L179.8,24.6L188.6,17.7L188.1,21.2L197.5,23.9L200.0,27.1L203.1,26.5L203.2,23.9L205.5,25.2L209.5,33.8L206.9,31.5L204.7,33.7L204.4,37.3L196.4,41.0L193.9,45.1L195.3,43.7L204.7,37.6L205.2,33.6L209.4,34.0L209.1,43.4L199.8,49.9L201.2,51.5L214.0,48.5L217.6,50.8L216.1,52.6L217.2,56.1L215.1,57.7L214.3,62.3L216.9,60.9L216.5,58.3L219.0,54.2L223.5,52.4L237.6,58.2L242.6,62.8L246.7,62.2L253.7,56.7L263.5,56.0L260.1,58.9L261.8,71.2L251.2,79.8L247.5,79.3L244.9,83.0L246.7,87.1L251.2,87.9L251.7,92.8L255.4,93.9L252.3,94.6L251.0,92.5L245.7,96.2L244.6,99.4L245.2,106.4L254.6,112.3L253.4,119.6L248.5,120.0L248.5,124.9L239.4,129.1L238.5,134.8L236.4,136.6L223.5,130.8L224.4,129.4L216.1,123.6L215.6,119.2L218.2,118.9L217.5,116.6L219.0,115.7L214.8,111.4L217.6,108.2L216.6,106.7L211.9,108.2L211.3,111.4L207.8,111.1L207.3,113.8L203.1,113.5L199.1,118.8L195.9,115.3L194.1,120.9L191.6,120.4L185.3,116.5L183.4,110.4L172.5,97.1L155.8,94.5L149.4,84.9L156.5,84.1L157.6,82.0L154.7,76.4L151.3,77.2L148.8,73.0L150.2,67.0L153.5,66.3L155.9,62.1L151.5,65.6L150.5,64.1L150.7,66.1L149.5,63.8L140.7,65.3L137.5,62.4L138.7,58.6L142.7,58.6L138.9,56.3L151.7,54.9L159.4,49.5L157.4,45.7L153.8,50.4L148.7,49.7L148.6,47.5L151.9,45.1L152.9,40.0L149.0,39.7L150.5,38.3L149.5,35.8L142.8,29.2L143.1,26.1L138.0,17.0L129.4,20.0L124.2,17.8L125.3,18.7L123.7,19.7L123.6,28.3L122.7,27.5L123.6,15.1ZM193.2,45.8L185.3,46.6L186.7,49.3L189.2,46.5L193.6,48.1L192.9,46.2ZM129.2,4.0L129.5,3.4L131.7,4.3ZM143.0,42.9L142.1,47.8L138.0,46.4ZM135.5,27.2L138.3,30.0L136.9,33.2L128.5,31.1L129.7,28.2ZM136.1,41.1L137.2,42.7L134.0,41.5ZM132.4,49.2L134.8,52.6L132.1,53.5L131.1,51.1ZM132.4,43.7L133.8,44.9L132.2,47.7ZM132.7,40.7L133.6,42.8L131.3,42.7ZM126.5,30.7L125.6,32.4L128.4,38.5L123.3,34.2Z","cx":198.2,"cy":72.5},"TH":{"d":"M245.9,272.7L254.2,275.7L251.5,277.8L254.8,281.3L254.2,284.3L256.0,285.7L255.6,289.6L257.7,289.8L256.8,290.7L273.3,291.2L276.9,293.3L277.1,296.5L281.0,300.0L275.3,306.2L280.6,308.5L281.5,310.6L279.7,312.3L281.4,315.5L290.3,314.7L295.0,320.2L300.9,318.8L306.2,322.3L305.6,323.8L307.6,325.8L316.2,325.1L318.0,328.0L321.9,321.7L319.5,320.2L321.4,316.2L329.9,316.6L332.2,318.4L332.5,321.9L333.9,321.4L333.3,323.4L337.4,323.5L339.6,329.7L331.1,331.7L329.0,335.7L319.6,337.5L321.6,340.8L318.7,343.6L320.4,343.6L320.4,347.1L323.0,349.4L320.6,352.1L317.0,351.5L316.7,353.6L314.6,352.4L314.0,356.2L315.1,356.5L309.8,358.6L308.0,357.7L308.1,352.7L306.1,353.0L303.3,358.3L300.7,359.5L305.2,364.2L304.1,364.5L304.6,366.5L301.4,367.4L303.4,368.6L300.2,370.7L297.8,371.6L295.8,369.2L283.0,373.1L281.0,368.4L279.3,369.3L277.9,366.9L278.5,361.9L274.4,361.4L273.2,364.0L269.5,364.9L271.2,373.7L269.7,381.6L264.2,379.9L265.1,376.7L262.8,373.8L259.4,375.6L257.1,373.8L257.1,375.6L254.3,371.8L251.1,371.5L243.2,374.7L243.8,377.7L249.8,381.2L249.8,383.5L244.1,383.0L243.8,386.8L238.3,385.1L237.7,376.5L232.2,374.8L230.4,370.9L227.2,371.5L227.8,369.2L224.3,363.6L214.1,358.0L209.7,361.9L210.9,358.6L209.6,354.1L212.0,353.5L210.2,349.1L205.3,349.6L205.1,352.8L201.5,351.9L204.7,344.4L203.8,342.3L205.6,340.9L205.3,337.7L208.8,336.8L208.8,334.2L210.9,332.7L208.5,329.8L206.7,330.9L207.3,328.6L205.2,329.5L205.2,327.7L211.1,327.7L208.7,325.1L209.9,322.5L217.8,323.4L217.8,320.2L215.1,319.3L216.6,314.3L213.9,312.5L216.3,311.7L218.3,314.3L219.5,309.4L211.5,305.8L210.6,301.7L206.4,301.1L204.0,294.3L210.4,289.1L215.7,289.7L214.8,288.8L217.4,285.6L222.7,284.8L225.9,281.3L226.5,277.4L240.3,280.0L239.4,274.8Z","cx":258.8,"cy":331.2}};const GEO_W=460,GEO_H=624;
+{
+const $=s=>document.querySelector(s);
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LIVE={"fetched":"2026-12-19T17:05+00:00","pollen_update":"2026-12-19 11:00 Uhr","traffic":{"BW":{"n":3,"km":114.3,"min":3,"blocked":0},"BY":{"n":59,"km":1193.6,"min":7,"blocked":0},"BE":{"n":0,"km":0.0,"min":0,"blocked":0},"BB":{"n":2,"km":11.7,"min":25,"blocked":0},"HB":{"n":0,"km":0.0,"min":0,"blocked":0},"HH":{"n":2,"km":0.0,"min":0,"blocked":0},"HE":{"n":6,"km":129.4,"min":0,"blocked":0},"MV":{"n":1,"km":2.1,"min":14,"blocked":0},"NI":{"n":3,"km":3.2,"min":27,"blocked":0},"NW":{"n":4,"km":7.8,"min":60,"blocked":0},"RP":{"n":0,"km":0.0,"min":0,"blocked":0},"SL":{"n":0,"km":0.0,"min":0,"blocked":0},"ST":{"n":1,"km":3.9,"min":7,"blocked":0},"SN":{"n":4,"km":7.0,"min":31,"blocked":0},"SH":{"n":5,"km":0.0,"min":0,"blocked":0},"TH":{"n":3,"km":50.1,"min":0,"blocked":0}},"weather":{"SH":{"temp":7.0,"p60":0,"cond":"rain","station":"Kiel-Holtenau","ts":"2026-12-19T17:00:00+00:00"},"MV":{"temp":6.8,"p60":0.15,"cond":"rain","station":"Schwerin","ts":"2026-12-19T17:00:00+00:00"},"HB":{"temp":7.2,"p60":0,"cond":"rain","station":"Bremen","ts":"2026-12-19T17:00:00+00:00"},"HH":{"temp":7.1,"p60":0,"cond":"rain","station":"Hamburg-Fuhlsbuettel","ts":"2026-12-19T17:00:00+00:00"},"BB":{"temp":5.4,"p60":0,"cond":"dry","station":"Potsdam","ts":"2026-12-19T17:00:00+00:00"},"BE":{"temp":6.0,"p60":0,"cond":"dry","station":"Berlin-Tempelhof","ts":"2026-12-19T17:00:00+00:00"},"NW":{"temp":9.5,"p60":0,"cond":"dry","station":"Essen-Bredeney","ts":"2026-12-19T17:00:00+00:00"},"NI":{"temp":7.8,"p60":0,"cond":"dry","station":"Hannover-Herrenhause","ts":"2026-12-19T17:00:00+00:00"},"ST":{"temp":6.7,"p60":0,"cond":"dry","station":"Magdeburg","ts":"2026-12-19T17:00:00+00:00"},"RP":{"temp":8.5,"p60":0,"cond":"dry","station":"Wiesbaden-Biebrich","ts":"2026-12-19T17:00:00+00:00"},"HE":{"temp":8.7,"p60":0,"cond":"dry","station":"Frankfurt/Main-Weste","ts":"2026-12-19T17:00:00+00:00"},"TH":{"temp":6.7,"p60":0,"cond":"dry","station":"Erfurt-Weimar","ts":"2026-12-19T17:00:00+00:00"},"SN":{"temp":6.1,"p60":0,"cond":"dry","station":"Dresden-Hosterwitz","ts":"2026-12-19T17:00:00+00:00"},"SL":{"temp":10.1,"p60":0,"cond":"dry","station":"Saarbruecken-Burbach","ts":"2026-12-19T17:00:00+00:00"},"BW":{"temp":10.0,"p60":0,"cond":"dry","station":"Stuttgart (Schnarren","ts":"2026-12-19T17:00:00+00:00"},"BY":{"temp":6.2,"p60":0,"cond":"dry","station":"Muenchen-Stadt","ts":"2026-12-19T17:00:00+00:00"}},"pollen":{"BW":0.0,"BY":0.0,"BE":0.0,"BB":0.0,"HB":0.0,"HH":0.0,"HE":0.0,"MV":0.0,"NI":0.0,"NW":0.0,"RP":0.0,"SL":0.0,"ST":0.0,"SN":0.0,"SH":0.0,"TH":0.0},"jams":[{"s":"SN","t":"A4 | Am Steinberg - Wilsdruff","d":"Chemnitz -> Dresden","min":30,"km":4.8},{"s":"NI","t":"A2 | Rehren - Schafstrift Nord","d":"Dortmund -> Hannover","min":27,"km":3.2},{"s":"BB","t":"A10 | Schwielowsee - Potsdam","d":"Dreieck Werder -> Schönefelder Kreuz","min":25,"km":4.6},{"s":"NW","t":"A59 | Düsseldorf-Benrath - Düsseldorf-Süd","d":"Köln -> Düsseldorf","min":22,"km":1.3},{"s":"NW","t":"A59 | Wolfhagen - Düsseldorf-Garath","d":"Köln -> Düsseldorf","min":20,"km":1.9},{"s":"MV","t":"A20 | Tribsees - Trebeltal","d":"Rostock -> Stettin","min":14,"km":2.1},{"s":"NW","t":"A565 | Bonn-Beuel - Bonn-Nord","d":"Bonn -> Meckenheim","min":13,"km":1.2},{"s":"ST","t":"A2 | Alleringersleben - Lorkberg","d":"Braunschweig -> Magdeburg","min":7,"km":3.9}],"jam_total":93,"errors":["autobahn A65: \u003curlopen error _ssl.c:1067: The handshake operation timed out>","autobahn A93: \u003curlopen error _ssl.c:1067: The handshake operation timed out>"],"mobil":{"oepnv":{"SH":{"stadt":"Kiel","n":115,"rt":95,"delay":0.2,"late":0,"aus":0},"MV":{"stadt":"Schwerin","n":45,"rt":37,"delay":0.9,"late":5,"aus":0},"HB":{"stadt":"Bremen","n":152,"rt":26,"delay":0.8,"late":8,"aus":1},"HH":{"stadt":"Hamburg","n":153,"rt":109,"delay":1.7,"late":6,"aus":4},"BB":{"stadt":"Potsdam","n":111,"rt":101,"delay":0.5,"late":3,"aus":6},"BE":{"stadt":"Berlin","n":151,"rt":109,"delay":2.6,"late":9,"aus":2},"NW":{"stadt":"Düsseldorf","n":152,"rt":82,"delay":3.1,"late":16,"aus":0},"NI":{"stadt":"Hannover","n":156,"rt":95,"delay":1.2,"late":9,"aus":0},"ST":{"stadt":"Magdeburg","n":56,"rt":50,"delay":8.6,"late":16,"aus":0},"RP":{"stadt":"Mainz","n":151,"rt":124,"delay":1.3,"late":8,"aus":6},"HE":{"stadt":"Frankfurt","n":150,"rt":145,"delay":2.0,"late":13,"aus":1},"TH":{"stadt":"Erfurt","n":82,"rt":74,"delay":8.9,"late":11,"aus":0},"SN":{"stadt":"Dresden","n":150,"rt":141,"delay":1.0,"late":5,"aus":1},"SL":{"stadt":"Saarbrücken","n":54,"rt":39,"delay":0.2,"late":0,"aus":5},"BW":{"stadt":"Stuttgart","n":87,"rt":87,"delay":0.2,"late":1,"aus":0},"BY":{"stadt":"München","n":151,"rt":112,"delay":1.1,"late":9,"aus":15}},"flug":{"BW":29,"BY":71,"BE":2,"BB":9,"HB":1,"HH":3,"HE":30,"MV":8,"NI":15,"NW":24,"RP":10,"SL":2,"ST":6,"SN":7,"SH":2,"TH":8},"rad":{"NW":{"quelle":"leihrad","unterwegs":332,"flotte":7703,"staedte":15,"stunden":25,"pct":4.3},"NI":{"quelle":"leihrad","unterwegs":10,"flotte":1546,"staedte":5,"stunden":25,"pct":0.6},"BE":{"quelle":"leihrad","unterwegs":126,"flotte":6093,"staedte":2,"stunden":25,"pct":2.1},"HB":{"quelle":"leihrad","unterwegs":17,"flotte":1371,"staedte":1,"stunden":25,"pct":1.2},"BY":{"quelle":"leihrad","unterwegs":109,"flotte":7355,"staedte":34,"stunden":25,"pct":1.5},"BB":{"quelle":"leihrad","unterwegs":13,"flotte":643,"staedte":2,"stunden":25,"pct":2.0},"BW":{"quelle":"leihrad","unterwegs":175,"flotte":3025,"staedte":29,"stunden":25,"pct":5.8},"HE":{"quelle":"leihrad","unterwegs":37,"flotte":1366,"staedte":7,"stunden":25,"pct":2.7},"SN":{"quelle":"leihrad","unterwegs":85,"flotte":2990,"staedte":4,"stunden":25,"pct":2.8},"ST":{"quelle":"leihrad","unterwegs":4,"flotte":481,"staedte":1,"stunden":25,"pct":0.8},"SH":{"quelle":"leihrad","unterwegs":0,"flotte":153,"staedte":1,"stunden":25,"pct":0.0},"RP":{"quelle":"leihrad","unterwegs":39,"flotte":1413,"staedte":9,"stunden":25,"pct":2.8},"MV":{"quelle":"leihrad","unterwegs":0,"flotte":194,"staedte":1,"stunden":25,"pct":0.0},"HH":{"quelle":"zaehl","stunde":9945,"stellen":287,"spitze":32045,"tage":5.2,"pct":31},"SL":{"quelle":"modell","wert":12},"TH":{"quelle":"modell","wert":9}},"gestern":{"datum":"2026-12-18","MS":{"summe":39542,"stellen":13}},"fehler":[]}};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=(v,d=0)=>Number(v).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
+const L=[
+ {id:'SH',n:'Schleswig-Holstein',p:2.95,u:.42,a:.55},
+ {id:'MV',n:'Mecklenburg-Vorpommern',p:1.63,u:.25,a:.85},
+ {id:'HB',n:'Bremen',p:.69,u:.95,a:.35,o:[-46,-4]},
+ {id:'HH',n:'Hamburg',p:1.89,u:1,a:.25,o:[30,-22]},
+ {id:'BB',n:'Brandenburg',p:2.57,u:.3,a:.8,o:[6,62]},
+ {id:'BE',n:'Berlin',p:3.76,u:1,a:.25,o:[44,-18]},
+ {id:'NW',n:'Nordrhein-Westfalen',p:18.14,u:.82,a:.4},
+ {id:'NI',n:'Niedersachsen',p:8.14,u:.45,a:.5},
+ {id:'ST',n:'Sachsen-Anhalt',p:2.19,u:.35,a:.95},
+ {id:'RP',n:'Rheinland-Pfalz',p:4.16,u:.45,a:.5},
+ {id:'HE',n:'Hessen',p:6.39,u:.66,a:.4},
+ {id:'TH',n:'Thüringen',p:2.13,u:.35,a:.9},
+ {id:'SN',n:'Sachsen',p:4.09,u:.52,a:.9},
+ {id:'SL',n:'Saarland',p:.99,u:.55,a:.65,o:[-6,34]},
+ {id:'BW',n:'Baden-Württemberg',p:11.28,u:.6,a:.4},
+ {id:'BY',n:'Bayern',p:13.37,u:.55,a:.42}];
+L.forEach((s,i)=>s.k=i+1);
+const MET={
+ mob:{n:'Mobilität',long:'Die Mobilität',u:'',c:'#3cc9e8',min:0,max:120,ticks:[0,40,80,120],d:'Index, 100 = übliche Werktagsspitze',src:'Echte Quelle wäre: Destatis-Mobilitätsindikatoren (Mobilfunk), Autobahn-API, Mobilithek.'},
+ hr:{n:'Herzfrequenz',long:'Die Herzfrequenz',u:' bpm',c:'#46e88a',min:50,max:95,ticks:[50,65,80,95],d:'Ø Schläge pro Minute',src:'Echte Quelle wäre: Wearable-Datenspende wie die RKI-Corona-Datenspende (2020–2022, beendet).'},
+ st:{n:'Stress',long:'Der Stress-Index',u:'',c:'#ffd23f',min:0,max:100,ticks:[0,25,50,75,100],d:'Index von 0 bis 100',src:'Echte Quelle wäre: DWD Open Data (Wetter, Biowetter, Pollen), UBA-Luftdaten, Autobahn-API, Bahn-Verspätungen.'}};
+const KEYS=['mob','hr','st'],ALARM=70;
+const DAYS=[['wt','Werktag','am Werktag'],['sa','Samstag','am Samstag'],['so','Sonntag','am Sonntag'],['ft','Feiertag','am Feiertag']];
+const DC={live:!!LIVE,day:'wt',temp:18,rain:20,pol:1,strike:5,jam:35,ev:false,w:{pe:30,ve:20,st:20,hi:15,po:15}};
+const SL=[
+ {id:'temp',l:'Temperatur',min:-10,max:38,step:1,f:v=>v+' °C'},
+ {id:'rain',l:'Regen',min:0,max:100,step:5,f:v=>v+' %'},
+ {id:'pol',l:'Pollenflug',min:0,max:3,step:1,f:v=>['keiner','gering','mittel','stark'][v]},
+ {id:'strike',l:'Bahnausfälle',min:0,max:100,step:5,f:v=>v+' %'},
+ {id:'jam',l:'Stau auf Autobahnen',min:0,max:100,step:5,f:v=>v<25?'ruhig':v<55?'normal':v<80?'zäh':'Stillstand'}];
+const WT=[['pe','Pendeln'],['ve','Verspätungen'],['st','Stau'],['hi','Hitze'],['po','Pollen']];
+const PRE=[
+ ['Normaler Werktag',{}],
+ ['Hitzewelle',{temp:36,rain:0,pol:2,jam:45}],
+ ['Bahnstreik',{strike:90,jam:80,temp:11,rain:40}],
+ ['Länderspiel-Abend',{ev:true,temp:24,rain:0},{hour:21.75,metric:'hr'}],
+ ['Regensonntag',{day:'so',temp:9,rain:85,pol:0,jam:10}],
+ ['Feiertag im Mai',{day:'ft',temp:22,rain:0,pol:3,jam:20}]];
+const SRC=[
+ ['mob','Mobilitätsindikatoren aus Mobilfunkdaten','Statistisches Bundesamt, experimentell',1,'verfügbar, mit Verzug','https://www.destatis.de'],
+ ['mob','Verkehrslage, Baustellen, Sperrungen','Autobahn-API des Bundes',2,'offen, Echtzeit','https://autobahn.api.bund.dev'],
+ ['mob','Verkehrsdaten aller Anbieter','Mobilithek',1,'offen, teils mit Anmeldung','https://mobilithek.info'],
+ ['mob','Fahrradzählstellen','Open-Data-Portale der Städte, gebündelt bei GovData',1,'offen, je Stadt verschieden','https://www.govdata.de'],
+ ['hr','Ruhepuls und Schritte von Wearables','Robert Koch-Institut, Corona-Datenspende',0,'beendet 2022','https://www.rki.de'],
+ ['hr','Puls-Auswertungen der Hersteller','Garmin, Fitbit, Apple und andere',0,'nicht öffentlich',''],
+ ['st','Temperatur, Biowetter, Pollenflug','Deutscher Wetterdienst, Open Data',2,'offen, stündlich','https://opendata.dwd.de'],
+ ['st','Luftqualität','Umweltbundesamt',2,'offen, stündlich','https://www.umweltbundesamt.de/daten/luft/luftdaten'],
+ ['st','Suchinteresse, etwa „Schlafstörung“','Google Trends',1,'eingeschränkt, nur relativ','https://trends.google.de']];
+
+const clone=o=>JSON.parse(JSON.stringify(o));
+let S={c:clone(DC),metric:'st',hour:17.25,sel:'NW'};
+try{const o=JSON.parse(localStorage.getItem('vitalDE.v1'));if(o&&o.c){S=Object.assign(S,o);S.c=Object.assign(clone(DC),o.c);S.c.w=Object.assign(clone(DC.w),o.c.w)}}catch(e){}
+if(!MET[S.metric])S.metric='st';if(!L.some(s=>s.id===S.sel))S.sel='NW';
+const save=()=>{try{localStorage.setItem('vitalDE.v1',JSON.stringify(S))}catch(e){}};
+
+/* model */
+const sig=x=>1/(1+Math.exp(-x));
+const g=(h,mu,s)=>{let d=Math.abs(h-mu);d=Math.min(d,24-d);return Math.exp(-(d*d)/(2*s*s))};
+const aw=h=>sig((h-6.3)*2.2)*sig((23.2-h)*2.2);
+const win=(h,a,b)=>sig((h-a)*4)*sig((b-h)*4);
+const nz=(s,h)=>.5*Math.sin(s.k*7.13+h*1.9)+.5*Math.sin(s.k*3.7+h*.73);
+function prof(h,d){
+ if(d==='sa')return .07+.85*g(h,13.5,3)+.3*g(h,20.5,1.8);
+ if(d==='so')return .06+.6*g(h,14.5,3)+.2*g(h,19.5,2);
+ if(d==='ft')return .06+.5*g(h,14,3)+.18*g(h,19,2);
+ return .08+.85*g(h,7.8,1.2)+.55*g(h,12.5,2)+.95*g(h,17.2,1.6)+.3*g(h,20,1.5);
+}
+const LV={};
+if(LIVE)for(const s of L){
+ const w=LIVE.weather[s.id]||{},t=LIVE.traffic[s.id]||{km:0},wet=/rain|snow|sleet|hail/.test(String(w.cond||''));
+ LV[s.id]={temp:Number.isFinite(+w.temp)&&w.temp!==null?+w.temp:null,rain:Math.round(clamp((+w.p60||0)*60+(wet?25:0),0,100)),pol:Math.round(clamp(+LIVE.pollen[s.id]||0,0,3)),jam:Math.round(clamp(15+22*Math.sqrt((+t.km||0)/s.p),0,100))};
+}
+const inp=(s,c)=>{if(!c.live||!LIVE)return c;const v=LV[s.id];return Object.assign({},c,{temp:v.temp===null?c.temp:v.temp,rain:v.rain,pol:v.pol,jam:v.jam})};
+function calc(s,h,c){
+ c=inp(s,c);
+ const wf=(1-.28*c.rain/100)*(1-.007*Math.abs(c.temp-19));
+ const k=c.strike/100;
+ let ev=0,em=1;
+ if(c.ev){em=1+.3*g(h,19.3,1)-.5*win(h,21,23);ev=g(h,22.2,.9)}
+ const mob=100*prof(h,c.day)*(.72+.38*s.u)*(1-.18*s.a)*wf*(1-.12*k*s.u)*em*(1+nz(s,h)*.04);
+ const mn=Math.min(1.2,mob/100);
+ const heat=Math.max(0,(c.temp-25)/12)*(.4+.6*aw(h));
+ const pt={pe:mn*(.6+.4*s.u),ve:mn*(.12+.85*k)*(.5+.5*s.u),st:mn*Math.min(1,(c.jam/100)*(.7+.3*s.u)+.35*k),hi:heat,po:c.pol/3*aw(h)};
+ const w=c.w,W=(w.pe+w.ve+w.st+w.hi+w.po)||1;
+ const raw=(w.pe*pt.pe+w.ve*pt.ve+w.st*pt.st+w.hi*pt.hi+w.po*pt.po)/W;
+ const st=clamp(14+raw*105+8*aw(h)+10*ev+nz(s,h+3)*3,0,100);
+ const hr=54+13*aw(h)+6*mn+.1*(st-30)+6*Math.max(0,(c.temp-24)/12)+9*ev+1.6*s.a+nz(s,h+7)*1.2;
+ return{mob,hr,st};
+}
+function nat(h,c){
+ let P=0;const r={mob:0,hr:0,st:0};
+ for(const s of L){const v=calc(s,h,c);P+=s.p;for(const k of KEYS)r[k]+=v[k]*s.p}
+ for(const k of KEYS)r[k]/=P;return r;
+}
+const Q=[...Array(97).keys()].map(i=>i/4);
+let ser={cur:[],base:[]},disp=null;
+function compute(){
+ const b=Object.assign(clone(DC),{day:S.c.day,live:false});
+ ser.cur=Q.map(h=>nat(h,S.c));ser.base=Q.map(h=>nat(h,b));
+ if(!disp||RM)disp=clone(ser.cur);
+ kick();
+}
+
+/* helpers */
+const fmtT=h=>{const m=Math.round(h*4)%96;return String(Math.floor(m/4)).padStart(2,'0')+':'+String(m%4*15).padStart(2,'0')};
+const fmtV=(k,v)=>Math.round(v)+MET[k].u;
+const hex=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+const mix=(a,b,t)=>{const A=hex(a),B=hex(b);return'rgb('+A.map((x,i)=>Math.round(x+(B[i]-x)*t)).join(',')+')'};
+const BASE='#13201c';
+
+/* smooth numbers + chart */
+const live=new Set();let running=false,lastA=0;
+function setNum(el,v,f){if(el._c===undefined||RM)el._c=v;el._t=v;el._f=f;live.add(el);kick()}
+function kick(){if(!running){running=true;lastA=performance.now();requestAnimationFrame(anim)}}
+function anim(t){
+ const dt=Math.min(.1,Math.max(0,(t-lastA)/1000));lastA=t;const a=RM?1:1-Math.exp(-dt*11);let busy=false;
+ for(const el of live){el._c+=(el._t-el._c)*a;if(Math.abs(el._t-el._c)<.02){el._c=el._t;live.delete(el)}else busy=true;el.textContent=el._f(el._c)}
+ let sb=false;
+ for(let i=0;i<disp.length;i++)for(const k of KEYS){const d=ser.cur[i][k]-disp[i][k];if(Math.abs(d)>.05){disp[i][k]+=d*a;sb=true}else disp[i][k]=ser.cur[i][k]}
+ if(sb){busy=true;drawChart()}
+ if(busy)requestAnimationFrame(anim);else running=false;
+}
+
+/* map */
+const map=$('#map'),lab=$('#labels'),tip=$('#tip'),mb=$('#mapbox');
+map.setAttribute('viewBox',`-10 -10 ${GEO_W+20} ${GEO_H+20}`);
+const VW=GEO_W+20,VH=GEO_H+20,px=x=>((x+10)/VW*100)+'%',py=y=>((y+10)/VH*100)+'%';
+const big=['BB','NI'],drawOrder=L.slice().sort((a,b)=>big.includes(b.id)-big.includes(a.id));
+map.innerHTML=drawOrder.map(s=>`<path d="${GEO[s.id].d}" fill-rule="evenodd" data-id="${s.id}" tabindex="0" role="button" aria-label="${s.n}"/>`).join('')
+ +L.filter(s=>s.o).map(s=>{const G=GEO[s.id];return`<line class="ld" x1="${G.cx}" y1="${G.cy}" x2="${G.cx+s.o[0]*.8}" y2="${G.cy+s.o[1]*.8}"/>`}).join('')
+ +L.map(s=>`<circle class="ring" data-r="${s.id}" cx="${GEO[s.id].cx}" cy="${GEO[s.id].cy-(s.o?0:22)}" r="7"/>`).join('');
+lab.innerHTML=L.map(s=>{const G=GEO[s.id],o=s.o||[0,8];return`<div class="lb${s.o?' off':''}" data-l="${s.id}" style="left:${px(G.cx+o[0])};top:${py(G.cy+o[1])}"><b>${s.id}</b><span></span></div>`}).join('');
+const els={};
+for(const s of L)els[s.id]={p:map.querySelector(`path[data-id="${s.id}"]`),r:map.querySelector(`[data-r="${s.id}"]`),l:lab.querySelector(`[data-l="${s.id}"]`),v:lab.querySelector(`[data-l="${s.id}"] span`)};
+map.addEventListener('click',e=>{const p=e.target.closest('path');if(p)select(p.dataset.id)});
+map.addEventListener('keydown',e=>{const p=e.target.closest('path');if(p&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select(p.dataset.id)}});
+map.addEventListener('pointermove',e=>{
+ const p=e.target.closest('path');if(!p||e.pointerType==='touch'){tip.style.opacity=0;return}
+ const s=L.find(x=>x.id===p.dataset.id),v=calc(s,S.hour,S.c),R=mb.getBoundingClientRect();
+ tip.innerHTML=`<b>${s.n}</b>`+KEYS.map(k=>`<div><span>${MET[k].n}</span><span style="color:${MET[k].c}">${fmtV(k,v[k])}</span></div>`).join('');
+ let x=e.clientX-R.left+14,y=e.clientY-R.top+14;if(x+170>R.width)x-=190;
+ tip.style.left=x+'px';tip.style.top=y+'px';tip.style.opacity=1;
+});
+map.addEventListener('pointerleave',()=>tip.style.opacity=0);
+
+/* tabs + kpis */
+$('#tabs').innerHTML=KEYS.map(k=>`<button data-k="${k}"><i style="background:${MET[k].c}"></i>${MET[k].n}</button>`).join('');
+$('#kpis').innerHTML=KEYS.map(k=>`<button class="kpi" id="kp-${k}" data-k="${k}" style="--k:${MET[k].c}"><span class="l">${MET[k].n}${k==='hr'?' bpm':''}${k==='st'?'<em>Alarm</em>':''}</span><b id="k-${k}">–</b><small id="d-${k}"></small></button>`).join('');
+document.querySelectorAll('#tabs button,.kpi').forEach(b=>b.addEventListener('click',()=>{S.metric=b.dataset.k;save();render()}));
+
+/* controls */
+const rng=(id,l,min,max,step,c)=>`<div class="f"><label for="${id}"><span>${l}</span><output id="${id}-o"></output></label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" style="--c:${c}"></div>`;
+$('#sl').innerHTML=SL.map(s=>rng(s.id,s.l,s.min,s.max,s.step,'var(--mob)')).join('');
+$('#wt').innerHTML=WT.map(([id,l])=>rng('w-'+id,l,0,100,5,'var(--st)')).join('');
+$('#days').innerHTML=DAYS.map(([k,l])=>`<button data-d="${k}">${l}</button>`).join('');
+$('#presets').innerHTML=PRE.map((p,i)=>`<button data-p="${i}">${p[0]}</button>`).join('');
+$('#src').innerHTML=KEYS.map(k=>`<div><h3><i style="background:${MET[k].c}"></i>${MET[k].n}</h3>${SRC.filter(r=>r[0]===k).map(r=>`<div class="src">${r[5]?`<a href="${r[5]}" target="_blank" rel="noopener">${r[1]}</a>`:r[1]}<p>${r[2]}</p><span class="chip" style="background:${['#9aa8a2','#ffd23f','#46e88a'][r[3]]}">${r[4]}</span></div>`).join('')}</div>`).join('');
+$('#ctabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('#ctabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));[...$('#cg').children].forEach((d,i)=>d.classList.toggle('act',i==b.dataset.g))});
+
+const fill=el=>el.style.setProperty('--v',((el.value-el.min)/(el.max-el.min)*100)+'%');
+const LKEYS=['temp','rain','pol','jam'];
+function liveAvg(id){let P=0,v=0;for(const s of L){const x=LV[s.id][id];if(x===null)continue;P+=s.p;v+=x*s.p}return P?v/P:DC[id]}
+function syncCtl(){
+ const lv=S.c.live&&LIVE;
+ for(const s of SL){const el=$('#'+s.id),isL=lv&&LKEYS.includes(s.id),val=isL?liveAvg(s.id):+S.c[s.id];
+  el.disabled=!!isL;el.value=val;fill(el);$('#'+s.id+'-o').textContent=(isL?'echt, Ø ':'')+s.f(s.id==='temp'?Math.round(val*10)/10:Math.round(val))}
+ document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.m==='1')===!!lv));
+ $('#modeNote').textContent=!LIVE?'':lv?`Temperatur, Regen, Pollen und Stau kommen je Bundesland aus den Echtdaten (Stand ${fmtStamp()}). Bahnausfälle, Tag und Gewichte bleiben einstellbar.`:'Eigenes Szenario: Alle Regler gelten für ganz Deutschland. Mit „Echtdaten“ geht es zurück zu den gemessenen Werten.';
+ const W=WT.reduce((a,[id])=>a+S.c.w[id],0)||1;
+ for(const [id] of WT){const el=$('#w-'+id);el.value=S.c.w[id];fill(el);$('#w-'+id+'-o').textContent=Math.round(S.c.w[id]/W*100)+' %'}
+ document.querySelectorAll('#days button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===S.c.day));
+ $('#ev').checked=S.c.ev;
+}
+let prev=JSON.stringify(S.c);const hist=[];
+function commit(){const now=JSON.stringify(S.c);if(now===prev)return;hist.push(prev);if(hist.length>60)hist.shift();prev=now;$('#undo').disabled=false;save()}
+function changed(){compute();syncCtl();render()}
+for(const s of SL)$('#'+s.id).addEventListener('input',e=>{S.c[s.id]=+e.target.value;changed()});
+for(const [id] of WT)$('#w-'+id).addEventListener('input',e=>{S.c.w[id]=+e.target.value;changed()});
+document.querySelectorAll('#sl input,#wt input').forEach(el=>el.addEventListener('change',commit));
+$('#days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.c.day=b.dataset.d;changed();commit()});
+$('#ev').addEventListener('change',e=>{S.c.ev=e.target.checked;changed();commit()});
+$('#mode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!LIVE)return;S.c.live=b.dataset.m==='1';if(S.c.live)setLiveTime();changed();commit()});
+$('#presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=PRE[b.dataset.p];S.c=Object.assign(clone(DC),{live:false},p[1]);if(p[2])Object.assign(S,p[2]);changed();commit()});
+$('#reset').addEventListener('click',()=>{S.c=clone(DC);if(S.c.live)setLiveTime();changed();commit()});
+$('#undo').addEventListener('click',()=>{if(!hist.length)return;S.c=JSON.parse(hist.pop());prev=JSON.stringify(S.c);$('#undo').disabled=!hist.length;changed();save()});
+
+/* time */
+const hourEl=$('#hour');
+const PLAY='<svg width="18" height="18" viewBox="0 0 18 18"><path d="M5 3l10 6-10 6z" fill="currentColor"/></svg>',PAUSE='<svg width="18" height="18" viewBox="0 0 18 18"><path d="M4 3h3.5v12H4zM10.5 3H14v12h-3.5z" fill="currentColor"/></svg>';
+let playing=false,last=0;
+function setPlay(on){playing=on;$('#play').innerHTML=on?PAUSE:PLAY;$('#play').setAttribute('aria-label',on?'Anhalten':'Tag abspielen');if(on){last=performance.now();requestAnimationFrame(loop)}else save()}
+function loop(t){if(!playing)return;S.hour=(S.hour+(t-last)/1000*1.2)%24;last=t;render();requestAnimationFrame(loop)}
+$('#play').addEventListener('click',()=>setPlay(!playing));
+hourEl.addEventListener('input',()=>{S.hour=+hourEl.value;render()});
+hourEl.addEventListener('change',save);
+$('#now').addEventListener('click',()=>{const d=new Date(),wd=d.getDay();S.hour=d.getHours()+Math.floor(d.getMinutes()/15)/4;S.c.day=wd===0?'so':wd===6?'sa':'wt';setPlay(false);changed();commit()});
+
+function select(id){S.sel=id;save();render()}
+$('#rank').addEventListener('click',e=>{const b=e.target.closest('.row');if(b)select(b.dataset.id)});
+
+/* chart */
+const chart=$('#chart');let geo={l:40,iw:1,W:1};
+function drawChart(){
+ const W=Math.max(260,chart.clientWidth),H=210,k=S.metric,m=MET[k];
+ const l=36,r=10,t=12,b=26,iw=W-l-r,ih=H-t-b;geo={l,iw,W};
+ const X=h=>l+iw*h/24,Y=v=>t+ih*(1-clamp((v-m.min)/(m.max-m.min),0,1));
+ const pts=a=>a.map((o,i)=>X(Q[i]).toFixed(1)+','+Y(o[k]).toFixed(1)).join(' ');
+ const cur=disp||ser.cur;
+ let s=m.ticks.map(v=>`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#16231f"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`).join('');
+ s+=[0,6,12,18,24].map(h=>`<line x1="${X(h)}" x2="${X(h)}" y1="${t}" y2="${t+ih}" stroke="#101a17"/><text x="${X(h)}" y="${H-6}" text-anchor="${h===0?'start':h===24?'end':'middle'}">${h} Uhr</text>`).join('');
+ if(k==='st')s+=`<rect x="${l}" y="${t}" width="${iw}" height="${Y(ALARM)-t}" fill="#ff4d5e" fill-opacity=".07"/><text x="${W-r-4}" y="${Y(ALARM)-6}" text-anchor="end" style="fill:#ff4d5e">Alarmgrenze ${ALARM}</text>`;
+ s+=`<polygon points="${X(0)},${Y(m.min)} ${pts(cur)} ${X(24)},${Y(m.min)}" fill="${m.c}" fill-opacity=".1"/>`;
+ s+=`<polyline points="${pts(ser.base)}" fill="none" stroke="#8fa39b" stroke-width="1.5" stroke-dasharray="5 5"/>`;
+ s+=`<polyline points="${pts(cur)}" fill="none" stroke="${m.c}" stroke-width="2.5" stroke-linejoin="round"/>`;
+ let bi=0,bd=0;ser.cur.forEach((o,i)=>{const d=Math.abs(o[k]-ser.base[i][k]);if(d>bd){bd=d;bi=i}});
+ const lx=clamp(X(Q[bi]),l+40,W-r-40);
+ if(bd<(m.max-m.min)*.03)s+=`<text x="${l+8}" y="${t+14}">Szenario entspricht dem Normaltag</text>`;
+ else{const up=ser.cur[bi][k]>ser.base[bi][k];s+=`<text x="${lx}" y="${Y(cur[bi][k])+(up?-10:20)}" text-anchor="middle" style="fill:${m.c}">${S.c.live&&LIVE?'Heute, Echtdaten':'Szenario'}</text><text x="${lx}" y="${Y(ser.base[bi][k])+(up?20:-10)}" text-anchor="middle">Normaltag</text>`}
+ const i0=Math.floor(S.hour*4),f=S.hour*4-i0,nv=cur[i0][k]+(cur[Math.min(96,i0+1)][k]-cur[i0][k])*f;
+ s+=`<line x1="${X(S.hour)}" x2="${X(S.hour)}" y1="${t}" y2="${t+ih}" stroke="#e6f2ec" stroke-opacity=".45"/><circle cx="${X(S.hour)}" cy="${Y(nv)}" r="6" fill="${m.c}" stroke="#050807" stroke-width="3"/>`;
+ chart.setAttribute('viewBox',`0 0 ${W} ${H}`);chart.innerHTML=s;
+}
+let drag=false;
+const seek=e=>{const R=chart.getBoundingClientRect(),x=(e.clientX-R.left)*geo.W/R.width;S.hour=clamp(Math.round((x-geo.l)/geo.iw*96)/4,0,23.75);render()};
+chart.addEventListener('pointerdown',e=>{drag=true;chart.setPointerCapture(e.pointerId);seek(e)});
+chart.addEventListener('pointermove',e=>{if(drag)seek(e)});
+chart.addEventListener('pointerup',()=>{drag=false;save()});
+const roC=new ResizeObserver(drawChart);roC.observe(chart);
+
+function spark(k,a,h){
+ const m=MET[k],X=i=>i/96*240,Y=v=>56-52*clamp((v-m.min)/(m.max-m.min),0,1);
+ return `<svg viewBox="0 0 240 60" preserveAspectRatio="none" aria-hidden="true"><polyline points="${a.map((o,i)=>X(i).toFixed(1)+','+Y(o[k]).toFixed(1)).join(' ')}" fill="none" stroke="${m.c}" stroke-width="2" vector-effect="non-scaling-stroke"/><line x1="${h*10}" x2="${h*10}" y1="0" y2="60" stroke="#e6f2ec" stroke-opacity=".6" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+/* monitor traces */
+const cv=$('#ecg'),ctx=cv.getContext('2d'),SPD=95;
+const gx=(x,m,s)=>Math.exp(-((x-m)**2)/(2*s*s));
+const ecgY=p=>.12*gx(p,.18,.025)-.13*gx(p,.3,.008)+gx(p,.33,.009)-.28*gx(p,.355,.01)+.3*gx(p,.58,.04);
+const plY=p=>gx(p,.25,.09)+.35*gx(p,.55,.07);
+let bufE=[],bufM=[],ph=0,ph2=0,cw=1,chh=1,acc=0,curHR=70,curMob=60,lt=0;
+function stepE(n){for(let i=0;i<n;i++){ph=(ph+curHR/60/SPD)%1;ph2=(ph2+curHR/60/SPD)%1;bufE.push(ecgY(ph));bufM.push(plY(ph2)*(.15+.85*Math.min(1.1,curMob/100)))}if(bufE.length>cw){bufE=bufE.slice(-cw);bufM=bufM.slice(-cw)}}
+function sizeE(){const R=cv.getBoundingClientRect(),d=devicePixelRatio||1;cw=Math.max(1,Math.round(R.width));chh=Math.max(1,Math.round(R.height));cv.width=cw*d;cv.height=chh*d;ctx.setTransform(d,0,0,d,0,0);if(bufE.length<cw)stepE(cw-bufE.length);drawE()}
+function trace(buf,base,amp,col){
+ ctx.beginPath();const o=cw-buf.length;buf.forEach((v,i)=>{const y=base-v*amp;i?ctx.lineTo(o+i,y):ctx.moveTo(o+i,y)});
+ ctx.strokeStyle=col;ctx.lineWidth=2;ctx.lineJoin='round';ctx.stroke();
+ ctx.fillStyle=col;ctx.beginPath();ctx.arc(cw-2,base-buf[buf.length-1]*amp,3.2,0,7);ctx.fill();
+}
+function drawE(){
+ ctx.clearRect(0,0,cw,chh);ctx.strokeStyle='#0d1714';ctx.lineWidth=1;ctx.beginPath();
+ for(let x=0;x<cw;x+=20){ctx.moveTo(x+.5,0);ctx.lineTo(x+.5,chh)}for(let y=0;y<chh;y+=20){ctx.moveTo(0,y+.5);ctx.lineTo(cw,y+.5)}ctx.stroke();
+ const sp=Math.max(110,cw-110);
+ ctx.save();ctx.beginPath();ctx.rect(0,0,sp,chh);ctx.clip();
+ trace(bufE,chh*.42,chh*.3,'#46e88a');trace(bufM,chh*.94,chh*.32,'#3cc9e8');ctx.restore();
+}
+function tickE(t){const dt=Math.min(.1,(t-lt)/1000);lt=t;acc+=dt*SPD;const n=Math.floor(acc);acc-=n;if(n){stepE(n);drawE()}requestAnimationFrame(tickE)}
+const roE=new ResizeObserver(sizeE);roE.observe(cv);
+if(!RM)requestAnimationFrame(t=>{lt=t;requestAnimationFrame(tickE)});
+
+/* render */
+function render(){
+ const h=S.hour,k=S.metric,m=MET[k];
+ document.documentElement.style.setProperty('--acc',m.c);
+ hourEl.value=h;fill(hourEl);$('#hourOut').textContent=fmtT(h)+' Uhr';$('#rankTime').textContent=fmtT(h)+' Uhr';
+ document.querySelectorAll('#tabs button,.kpi').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
+ const vals=L.map(s=>({s,v:calc(s,h,S.c)}));
+ const lo=Math.min(...vals.map(o=>o.v[k])),hi=Math.max(...vals.map(o=>o.v[k]));
+ for(const {s,v} of vals){
+  const E=els[s.id],t=clamp(.35*(v[k]-m.min)/(m.max-m.min)+.65*(v[k]-lo)/((hi-lo)||1),0,1),ink=t>.5?'#04100b':'#e6f2ec';
+  E.p.style.fill=mix(BASE,m.c,.08+.92*t);E.p.classList.toggle('on',s.id===S.sel);
+  E.l.style.color=ink;setNum(E.v,v[k],x=>Math.round(x));
+  E.r.style.stroke=s.o?'#e6f2ec':ink;E.r.style.animationDuration=(60/v.hr).toFixed(2)+'s';
+ }
+ const N=nat(h,S.c),P=nat((h+23)%24,S.c);curHR=N.hr;curMob=N.mob;
+ setNum($('#bpm'),N.hr,x=>Math.round(x));setNum($('#mobN'),N.mob,x=>Math.round(x));
+ for(const q of KEYS){setNum($('#k-'+q),N[q],x=>Math.round(x));const d=Math.round(N[q]-P[q]);$('#d-'+q).textContent=(d>0?'+':d<0?'−':'±')+Math.abs(d)+' ggü. 1 Std. zuvor'}
+ $('#kp-st').classList.toggle('alarm',N.st>=ALARM);
+ const top=vals.slice().sort((a,b)=>b.v[k]-a.v[k]);
+ $('#rank').innerHTML=top.map(({s,v})=>`<button class="row${s.id===S.sel?' on':''}" data-id="${s.id}"><span class="nm">${s.n}</span><span class="bar"><i style="width:${(clamp((v[k]-m.min)/(m.max-m.min),0,1)*100).toFixed(1)}%"></i></span><b>${fmtV(k,v[k])}</b></button>`).join('');
+ let pi=0;ser.cur.forEach((o,i)=>{if(i<96&&o[k]>ser.cur[pi][k])pi=i});
+ const dl=DAYS.find(d=>d[0]===S.c.day)[2];
+ $('#lead').textContent=`${m.long} erreicht ${dl} um ${fmtT(Q[pi])} Uhr ${k==='st'?'seinen':'ihren'} Höchstwert. Um ${fmtT(h)} Uhr liegt ${top[0].s.n} vorn.`;
+ $('#chartTitle').textContent=`${m.n} im Tagesverlauf, bundesweit (${m.d})`;
+ $('#chartSrc').textContent=S.c.live&&LIVE?`Berechnet aus echten Eingängen je Land (Autobahn-API, DWD-Wetter, DWD-Pollenflug, Stand ${fmtStamp()}) mit dem Tagesrhythmus-Modell. ${m.src}`:m.src;
+ const s=L.find(x=>x.id===S.sel)||L[0],a=Q.map(q=>calc(s,q,S.c)),v=calc(s,h,S.c);
+ $('#detail').innerHTML=`<h2>${s.n}</h2><p class="mu" style="font-size:14px">ca. ${s.p.toLocaleString('de-DE')} Mio. Einwohner, Urbanität ${Math.round(s.u*100)} %</p><div class="sp">${KEYS.map(q=>`<div style="--k:${MET[q].c}">${MET[q].n}<b>${fmtV(q,v[q])}</b>${spark(q,a,h)}</div>`).join('')}</div>`;
+ drawChart();
+}
+
+/* own data */
+const ta=$('#js');
+ta.value='[\n'+L.map(s=>`  {"id":"${s.id}","p":${s.p},"u":${s.u},"a":${s.a}}`).join(',\n')+'\n]';
+$('#apply').addEventListener('click',()=>{
+ const msg=$('#jsMsg');
+ try{const arr=JSON.parse(ta.value);if(!Array.isArray(arr))throw 0;let n=0;
+  for(const o of arr){const s=L.find(x=>x.id===String(o&&o.id));if(!s)continue;
+   if(Number.isFinite(+o.p)&&+o.p>0)s.p=+o.p;if(Number.isFinite(+o.u))s.u=clamp(+o.u,0,1);if(Number.isFinite(+o.a))s.a=clamp(+o.a,0,1);n++}
+  compute();render();msg.textContent=n+' Länder übernommen.';msg.style.color='var(--hr)'}
+ catch(e){msg.textContent='Kein gültiges JSON. Erwartet wird eine Liste wie oben.';msg.style.color='var(--al)'}
+});
+
+/* live section */
+function fmtStamp(){return new Date(LIVE.fetched).toLocaleString('de-DE',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})+' Uhr'}
+function setLiveTime(){const d=new Date(LIVE.fetched),wd=d.getDay();S.hour=d.getHours()+Math.floor(d.getMinutes()/15)/4;S.c.day=wd===0?'so':wd===6?'sa':'wt'}
+if(LIVE){
+ $('#liveSec').hidden=false;
+ const T=LIVE.traffic,byN=L.slice().sort((a,b)=>(T[b.id].n-T[a.id].n)||(T[b.id].km-T[a.id].km)),tw=L.filter(s=>LV[s.id].temp!==null).sort((a,b)=>LV[a.id].temp-LV[b.id].temp);
+ const tot=+LIVE.jam_total||0,km=L.reduce((a,s)=>a+(+T[s.id].km||0),0),pmax=Math.max(...L.map(s=>+LIVE.pollen[s.id]||0));
+ $('#liveHead').textContent=`${num(tot)} Staus und Verkehrsstörungen auf deutschen Autobahnen, die meisten in ${byN[0].n} (${num(T[byN[0].id].n)}).`;
+ $('#liveSub').innerHTML=`<span class="badge">Echtdaten</span> Stand ${esc(fmtStamp())}. Zusammen rund ${esc(num(km))} km Stau. `+(tw.length?`Temperaturen von ${esc(num(LV[tw[0].id].temp,1))} °C (${esc(tw[0].n)}) bis ${esc(num(LV[tw[tw.length-1].id].temp,1))} °C (${esc(tw[tw.length-1].n)}). `:'')+(pmax?`Pollenflug bis Stufe ${esc(num(pmax,1))}.`:'Kein Pollenflug.');
+ const W=LIVE.weather;
+ $('#liveTab').innerHTML='<thead><tr><th>Bundesland</th><th>Temperatur</th><th>Regen, mm/h</th><th>Staus</th><th>Stau-km</th><th>Verzögerung</th></tr></thead><tbody>'+L.slice().sort((a,b)=>T[b.id].km-T[a.id].km).map(s=>{const w=W[s.id]||{},t=T[s.id];
+  return `<tr><td>${esc(s.n)}</td><td>${w.temp==null?'–':esc(num(w.temp,1))+' °C'}</td><td>${w.p60==null?'–':esc(num(w.p60,1))}</td><td${t.n>=5?' class="hot"':''}>${esc(num(t.n))}</td><td>${esc(num(t.km,1))}</td><td>${esc(num(t.min))} Min.</td></tr>`}).join('')+'</tbody>';
+ const nm=id=>(L.find(s=>s.id===id)||{}).n||'';
+ $('#jams').innerHTML=(LIVE.jams||[]).slice(0,6).map(j=>`<li><b>${esc(j.t)}</b>${esc(j.d)}${j.d?', ':''}${esc(nm(j.s))}<br><em>+${esc(num(j.min))} Min.</em>${+j.km?` auf ${esc(num(j.km,1))} km`:''}</li>`).join('')||'<li>Keine Meldungen.</li>';
+ $('#liveSrc').textContent=`Quellen: Autobahn GmbH des Bundes (Autobahn-API, Verkehrsmeldungen), Deutscher Wetterdienst (Stationsdaten über Bright Sky; Pollenflug-Gefahrenindex). Abruf ${fmtStamp()}. Die Werte ändern sich laufend, diese Seite zeigt den Stand des Abrufs.`;
+ $('#topNote').textContent=`Eingänge echt: Verkehr, Wetter und Pollen je Bundesland, Stand ${fmtStamp()}. Mobilität, Puls und Stress berechnet daraus ein Modell, sie sind keine Messwerte.`;
+ if(S.c.live)setLiveTime();
+}else $('#mode').hidden=true;
+
+/* selbst gehostet (z. B. Home Assistant): alle 30 Minuten neu laden, um frische Daten zu zeigen */
+if(LIVE&&location.protocol.startsWith('http')&&!/claude/.test(location.hostname))setInterval(()=>{if(!playing&&!document.hidden)location.reload()},30*60e3);
+
+$('#play').innerHTML=PLAY;
+compute();syncCtl();render();
+/* Mobilität nach Verkehrsmittel */
+(()=>{
+ if(typeof LIVE==='undefined'||!LIVE||!LIVE.mobil)return;
+ const M=LIVE.mobil,$$=q=>document.querySelector(q),T=LIVE.traffic||{};
+ const nm2=id=>(L.find(s=>s.id===id)||{}).n||id;
+ const vz=v=>Math.abs(v)<0.05?'±0':(v>0?'+':'−')+num(Math.abs(v),1);
+ const ausf=n=>n===1?'1 Ausfall':`${num(n)} Ausfälle`;
+ let km=0,mel=0;for(const k in T){km+=T[k].km||0;mel+=T[k].n||0}
+ let rt=0,ds=0,late=0,aus=0;for(const o of Object.values(M.oepnv||{})){if(o.delay!=null){rt+=o.rt;ds+=o.delay*o.rt;late+=o.late*o.rt/100}aus+=o.aus||0}
+ let un=0,fl=0,lr=0,st=99;for(const r of Object.values(M.rad||{}))if(r.quelle==='leihrad'){un+=r.unterwegs;fl+=r.flotte;lr++;st=Math.min(st,r.stunden)}
+ const fsum=M.flug?Object.values(M.flug).reduce((a,b)=>a+b,0):null;
+ $$('#mobKpi').innerHTML=[
+  ['Autos',esc(num(km,0))+' km',`Stau auf Autobahnen, ${esc(num(mel))} Meldungen`],
+  ['Öffis',rt?esc(vz(ds/rt))+' Min.':'–',rt?`Ø Verspätung, ${esc(num(100*late/rt))} % ab 5 Min., ${esc(ausf(aus))}`:'keine Daten'],
+  ['Rad',lr&&st>=6?esc(num(un)):'…',!lr?'Leihrad-Daten fehlen gerade':st<6?`Leihräder unterwegs: Vergleichsbasis im Aufbau (${esc(num(st))} von 6 Std.)`:`Leihräder unterwegs, ${esc(num(fl?100*un/fl:0,1))} % der Flotte`],
+  ['Flug',fsum==null?'–':esc(num(fsum)),fsum==null?'keine Daten':'Flugzeuge in der Luft über Deutschland']
+ ].map(([l,b,s])=>`<div><span class="l">${l}</span><b>${b}</b><small>${s}</small></div>`).join('');
+ const rad=r=>{if(!r)return'–';
+  if(r.quelle==='leihrad')return r.stunden<6?`Basis im Aufbau (${esc(num(r.staedte))} ${r.staedte===1?'Stadt':'Städte'})<span class="q">Leihrad</span>`:`${esc(num(r.unterwegs))} unterwegs (${esc(num(r.pct,1))} %)<span class="q">Leihrad</span>`;
+  if(r.quelle==='zaehl')return `${esc(num(r.stunde))} Räder/Std. an ${esc(num(r.stellen))} Stellen<span class="q z">Zählung</span>`+(r.tage>=1&&r.pct!=null?` <small class="mu">${esc(num(r.pct))} % der Wochenspitze</small>`:'');
+  return `etwa ${esc(num(r.wert))} von 100<span class="q m">Schätzung</span>`};
+ const oe=o=>!o?'–':o.delay==null?`${esc(o.stadt)}: keine Echtzeit`:`${esc(o.stadt)}: ${esc(vz(o.delay))} Min., ${esc(num(o.late))} % ab 5 Min.`+(o.aus?`, ${esc(ausf(o.aus))}`:'');
+ const ids=Object.keys(T).length?Object.keys(T):Object.keys(M.rad||{});
+ $$('#mobTab').innerHTML='<thead><tr><th>Land</th><th>Autos (Stau)</th><th>Öffis (Hbf, nächste Std.)</th><th>Rad</th><th>Flug</th></tr></thead><tbody>'+
+  ids.sort((a,b)=>nm2(a).localeCompare(nm2(b),'de')).map(id=>{const t=T[id]||{};
+   return `<tr><td>${esc(nm2(id))}</td><td>${esc(num(t.km||0,1))} km, ${esc(num(t.n||0))} Meld.</td><td>${oe((M.oepnv||{})[id])}</td><td>${rad((M.rad||{})[id])}</td><td>${M.flug?esc(num(M.flug[id]||0)):'–'}</td></tr>`}).join('')+'</tbody>';
+ const g=M.gestern;
+ if(g){const d=new Date(g.datum+'T12:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'numeric'}),p=[];
+  if(g.BW)p.push(`Baden-Württemberg <b>${esc(num(g.BW.summe))}</b> Radfahrten an ${esc(num(g.BW.stellen))} Zählstellen`);
+  if(g.MS)p.push(`Münster <b>${esc(num(g.MS.summe))}</b> an ${esc(num(g.MS.stellen))} Zählstellen`);
+  $$('#mobGestern').innerHTML=p.length?`Gestern gezählt (${esc(d)}): `+p.join(' · ')+'.':''}
+ $$('#mobSub').textContent='Echte Messwerte je Land, außer wo „Schätzung“ steht.'+((M.fehler||[]).length?' Einzelne Quellen waren beim letzten Abruf nicht erreichbar.':'');
+ $$('#mobSec').hidden=false;
+})();
+
+}
+</script>
+</body>
+</html>
